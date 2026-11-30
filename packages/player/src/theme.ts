@@ -40,6 +40,11 @@ export function createPlayerTheme(name: string, noAutoSeekToLive = true) {
   const template = themeTemplates.get(resolvePlayerTheme(name))!.cloneNode(true) as HTMLTemplateElement;
   const controller = template.content.querySelector("media-controller");
   controller?.setAttribute("noautoseektolive", "{{noautoseektolive}}");
+  // The player's logo layer. Inside the controller it stays in fullscreen and below the controls and menus.
+  const watermarkSlot = template.content.ownerDocument.createElement("slot");
+  watermarkSlot.name = "watermark";
+  watermarkSlot.setAttribute("noautohide", "");
+  controller?.prepend(watermarkSlot);
   theme.template = template;
   theme.setAttribute("part", "theme");
   return theme;
