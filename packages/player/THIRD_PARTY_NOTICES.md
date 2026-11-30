@@ -1,6 +1,6 @@
 # Third-party notices
 
-The local theme in `src/themes/default.ts` is adapted from the Demuxed 2022 theme in
+The local `classic` theme in `src/themes/classic.ts` is adapted from the Demuxed 2022 theme in
 [Player.style](https://github.com/muxinc/player.style), copyright (c) 2024 Mux,
 Inc. Player.style distributes that work under the MIT License:
 

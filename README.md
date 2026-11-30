@@ -194,8 +194,18 @@ sets `use-credentials` internally.
 
 ## Appearance
 
-The bundled `default` theme is a local adaptation of Player.style's Demuxed
-2022 theme. The `theme="default"` attribute is optional.
+The bundled `default` theme shows a full-width progress bar above one row of
+flat controls on a bottom gradient. The `theme="default"` attribute is
+optional. The progress bar uses `accent-color` when it is set, and white
+otherwise.
+
+The `classic` theme, a local adaptation of Player.style's Demuxed 2022 theme
+with a floating control bar, remains available:
+
+```html
+<chunkify-player theme="classic" src="/master.m3u8" controls>
+</chunkify-player>
+```
 
 Set its main colors directly on the player:
 
@@ -419,8 +429,8 @@ state, construct playback URLs, or show processing screens.
 
 ## License
 
-Chunkify-authored code is licensed under [MIT](LICENSE). The adapted
-Player.style theme retains its MIT notice in
+Chunkify-authored code is licensed under [MIT](LICENSE). The `classic` theme,
+adapted from Player.style, retains its MIT notice in
 [`packages/player/THIRD_PARTY_NOTICES.md`](packages/player/THIRD_PARTY_NOTICES.md).
 The player uses Mux's
 [`hls-video-element`](https://github.com/muxinc/media-elements) and

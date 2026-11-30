@@ -1,6 +1,7 @@
 import "media-chrome";
 import "media-chrome/dist/menu/index.js";
 import { MediaTheme } from "media-chrome/dist/media-theme.js";
+import { classicThemeMarkup } from "./themes/classic.js";
 import { defaultThemeMarkup } from "./themes/default.js";
 import "./playback-rate-menu.js";
 import "./rendition-menu.js";
@@ -17,6 +18,7 @@ function createTemplate(markup: string): HTMLTemplateElement {
 }
 
 themeTemplates.set(defaultPlayerTheme, createTemplate(defaultThemeMarkup));
+themeTemplates.set("classic", createTemplate(classicThemeMarkup));
 
 export function registerPlayerTheme(name: string, template: HTMLTemplateElement): void {
   const normalizedName = name.trim();
