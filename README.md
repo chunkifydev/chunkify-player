@@ -71,6 +71,9 @@ JavaScript properties are:
 | `watermark-position` | `watermarkPosition` | `top-left`, `top-right`, `bottom-left` or `bottom-right`. Defaults to `top-right`. |
 | `watermark-offset` | `watermarkOffset` | Distance from the corner, from 0 to 20% of the player's smaller side. Defaults to `3`. |
 | `watermark-autohide` | `watermarkAutohide` | Hides the logo with the controls. By default it stays visible. |
+| `brand-src` | `brandSrc` | Logo shown in the control bar. See [Control-bar logo](#control-bar-logo). |
+| `brand-href` | `brandHref` | Page the control-bar logo opens in a new tab. |
+| `brand-label` | `brandLabel` | Accessible name of the control-bar logo, such as your company name. |
 
 Boolean attributes follow HTML rules, so `controls="false"` still enables
 controls. String properties accept `null` or `undefined` to remove their
@@ -264,7 +267,7 @@ Ordinary CSS can override the preset or set another ratio:
 }
 ```
 
-The component exposes `theme`, `media` and `watermark` CSS parts. Other Media Chrome
+The component exposes `theme`, `media`, `watermark`, `brand` and `brand-logo` CSS parts. Other Media Chrome
 variables can depend on the selected theme and are not part of Chunkify's
 stable interface.
 
@@ -310,6 +313,35 @@ player. Style it further through the `watermark` part, for example
 The watermark is for branding, not content protection: anyone can remove it in
 the browser.
 
+### Control-bar logo
+
+Show your logo at the end of the control bar, after the fullscreen button, and
+link it to your site:
+
+```html
+<chunkify-player
+  src="/master.m3u8"
+  brand-src="https://media.example.com/branding/wordmark.svg"
+  brand-href="https://www.example.com"
+  brand-label="Example Co"
+  controls
+></chunkify-player>
+```
+
+The logo is 20px tall and at most 96px wide, and hides with the controls.
+Players narrower than 360px drop it so the main controls keep their room. Use
+a light logo, such as a white SVG wordmark, so it matches the control icons.
+Adjust its size with `--chunkify-brand-height` and `--chunkify-brand-max-width`
+on the player.
+
+`brand-href` opens in a new tab, and only `http:` and `https:` links are used.
+Without a link, the logo is shown but not clickable. Set `brand-label` to name
+the link for screen readers; it defaults to the link's host. Like the
+watermark, only `https:` and `data:image/` logos are shown, and a logo that
+fails to load shows nothing.
+
+The bundled themes and custom themes with a `media-control-bar` show the logo.
+
 ## React
 
 `@chunkify/player-react` provides typed props, event callbacks, and refs:
@@ -341,7 +373,8 @@ function Video({ src }: { src: string }) {
 
 Web Component attributes use React-style names such as `crossOrigin`,
 `aspectRatio`, `primaryColor`, `autoPlay`, `playsInline`, `autoSeekToLive`,
-`watermarkSrc`, `watermarkPosition`, `watermarkOffset`, `watermarkAutohide`, and the [analytics](#playback-analytics) props such as `analyticsVideoId`.
+`watermarkSrc`, `watermarkPosition`, `watermarkOffset`, `watermarkAutohide`,
+`brandSrc`, `brandHref`, `brandLabel`, and the [analytics](#playback-analytics) props such as `analyticsVideoId`.
 Standard host props, `<track>` children, and the documented CSS variables are
 also typed. The ref exposes the Web Component and its current `media` element.
 

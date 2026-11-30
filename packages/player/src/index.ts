@@ -23,6 +23,8 @@ const defaultWatermarkOffset = 3;
 const maxWatermarkOffset = 20;
 const watermarkAttributes = ["watermark-src", "watermark-position", "watermark-offset", "watermark-autohide"] as const;
 type WatermarkAttribute = typeof watermarkAttributes[number];
+const brandAttributes = ["brand-src", "brand-href", "brand-label"] as const;
+type BrandAttribute = typeof brandAttributes[number];
 // Controller states that show or hide the controls, and breakpoints that resize them.
 const watermarkControllerAttributes = [
   "userinactive", "mediapaused", "mediaiscasting", "mediaisairplaying",
@@ -79,14 +81,30 @@ function isWatermarkAttribute(attribute: string): attribute is WatermarkAttribut
   return (watermarkAttributes as readonly string[]).includes(attribute);
 }
 
+function isBrandAttribute(attribute: string): attribute is BrandAttribute {
+  return (brandAttributes as readonly string[]).includes(attribute);
+}
+
 /** Only https URLs and data:image URLs can be shown, so other schemes never load. */
-function watermarkSource(value: string | null): string | null {
+function imageSource(value: string | null): string | null {
   const source = value?.trim();
   if (!source) return null;
   if (/^data:image\//i.test(source)) return source;
   try {
     const url = new URL(source, document.baseURI);
     return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only http and https links are followed, so scripts and other schemes never run. */
+function linkTarget(value: string | null): string | null {
+  const target = value?.trim();
+  if (!target) return null;
+  try {
+    const url = new URL(target, document.baseURI);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
   } catch {
     return null;
   }
@@ -105,7 +123,9 @@ function isThemeAttribute(
 }
 
 export class ChunkifyPlayer extends HTMLElement {
-  static observedAttributes = [...playerAttributes, ...analyticsAttributes, ...watermarkAttributes];
+  static observedAttributes = [
+    ...playerAttributes, ...analyticsAttributes, ...watermarkAttributes, ...brandAttributes,
+  ];
 
   declare addEventListener: ((
     type: "playback-error",
@@ -145,6 +165,8 @@ export class ChunkifyPlayer extends HTMLElement {
   #watermarkController: HTMLElement | null = null;
   #watermarkControllerObserver = new MutationObserver(() => this.#syncWatermarkClearance());
   #watermarkResizeObserver = new ResizeObserver(() => this.#syncWatermarkClearance());
+  #brand = document.createElement("a");
+  #brandLogo = document.createElement("img");
   #mirroredTracks = new Map<HTMLTrackElement, HTMLTrackElement>();
   #thumbnailTrack = document.createElement("track");
   #trackObserver = new MutationObserver((records) => {
@@ -294,6 +316,39 @@ export class ChunkifyPlayer extends HTMLElement {
         .watermark-layer[data-controls-visible] .watermark[data-position^="bottom-"] {
           translate: 0 calc(-1 * var(--chunkify-watermark-bottom-clearance, 0px));
         }
+        /* A logo in the control bar, after the fullscreen button. */
+        .brand {
+          flex: none;
+          display: inline-flex;
+          align-items: center;
+          box-sizing: border-box;
+          height: 36px;
+          margin-left: 4px;
+          padding: 0 6px;
+          border-radius: 6px;
+          color: inherit;
+          opacity: 0.9;
+          transition: opacity 0.15s ease;
+        }
+        .brand[hidden] {
+          display: none;
+        }
+        .brand[href]:hover {
+          opacity: 1;
+        }
+        .brand:focus-visible {
+          outline: 2px solid var(--media-primary-color, white);
+          outline-offset: -2px;
+        }
+        .brand-logo {
+          display: block;
+          height: var(--chunkify-brand-height, 20px);
+          width: auto;
+          max-width: var(--chunkify-brand-max-width, 96px);
+          object-fit: contain;
+          user-select: none;
+          -webkit-user-drag: none;
+        }
       </style>
     `;
     this.#theme = createPlayerTheme(this.#themeName);
@@ -317,7 +372,21 @@ export class ChunkifyPlayer extends HTMLElement {
       this.#bindWatermarkController();
     });
     this.#watermarkLayer.append(this.#watermark);
-    this.#theme.append(this.#media, this.#watermarkLayer);
+    this.#brand.className = "brand";
+    this.#brand.slot = "brand";
+    this.#brand.hidden = true;
+    this.#brand.setAttribute("part", "brand");
+    this.#brandLogo.className = "brand-logo";
+    this.#brandLogo.setAttribute("part", "brand-logo");
+    this.#brandLogo.alt = "";
+    this.#brandLogo.draggable = false;
+    this.#brandLogo.decoding = "async";
+    this.#brandLogo.addEventListener("load", () => {
+      if (this.#brandLogo.hasAttribute("src")) this.#brand.hidden = false;
+    });
+    this.#brandLogo.addEventListener("error", () => { this.#brand.hidden = true; });
+    this.#brand.append(this.#brandLogo);
+    this.#theme.append(this.#media, this.#watermarkLayer, this.#brand);
     root.append(this.#theme);
   }
 
@@ -413,6 +482,18 @@ export class ChunkifyPlayer extends HTMLElement {
   get watermarkAutohide(): boolean { return this.hasAttribute("watermark-autohide"); }
   set watermarkAutohide(value: boolean) { this.toggleAttribute("watermark-autohide", value); }
 
+  /** A logo shown in the control bar. Only https and data:image URLs are shown. */
+  get brandSrc(): string { return this.getAttribute("brand-src") ?? ""; }
+  set brandSrc(value: string | null | undefined) { this.#setStringAttribute("brand-src", value); }
+
+  /** The page the control-bar logo opens in a new tab. Only http and https links are used. */
+  get brandHref(): string { return this.getAttribute("brand-href") ?? ""; }
+  set brandHref(value: string | null | undefined) { this.#setStringAttribute("brand-href", value); }
+
+  /** The control-bar logo's accessible name, such as your company name. */
+  get brandLabel(): string { return this.getAttribute("brand-label") ?? ""; }
+  set brandLabel(value: string | null | undefined) { this.#setStringAttribute("brand-label", value); }
+
   get autoplay(): boolean { return this.hasAttribute("autoplay"); }
   set autoplay(value: boolean) { this.toggleAttribute("autoplay", value); }
 
@@ -487,7 +568,7 @@ export class ChunkifyPlayer extends HTMLElement {
       "secondaryColor", "accentColor", "capRenditionToPlayerSize", "analytics", "analyticsIngestKey",
       "analyticsVideoId", "analyticsEndpoint", "analyticsVideoTitle", "analyticsUserId", "analyticsEnvironment",
       "analyticsPersistViewerId", "analyticsCustom", "watermarkSrc", "watermarkPosition", "watermarkOffset",
-      "watermarkAutohide",
+      "watermarkAutohide", "brandSrc", "brandHref", "brandLabel",
     ]) {
       if (!Object.prototype.hasOwnProperty.call(this, name)) continue;
       const value: unknown = Reflect.get(this, name);
@@ -499,6 +580,7 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#visibilityDocument.addEventListener("visibilitychange", this.#onVisibilityChange);
     this.#syncMedia();
     this.#syncWatermark();
+    this.#syncBrand();
     this.#analytics.schedule();
   }
 
@@ -518,8 +600,10 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#clearMedia(this.#media);
   }
 
-  attributeChangedCallback(name: typeof playerAttributes[number] | AnalyticsAttribute | WatermarkAttribute,
-    oldValue: string | null, value: string | null) {
+  attributeChangedCallback(
+    name: typeof playerAttributes[number] | AnalyticsAttribute | WatermarkAttribute | BrandAttribute,
+    oldValue: string | null, value: string | null,
+  ) {
     if (!this.isConnected || oldValue === value) return;
     if (isAnalyticsAttribute(name)) {
       this.#analytics.schedule();
@@ -527,6 +611,10 @@ export class ChunkifyPlayer extends HTMLElement {
     }
     if (isWatermarkAttribute(name)) {
       this.#syncWatermark();
+      return;
+    }
+    if (isBrandAttribute(name)) {
+      this.#syncBrand();
       return;
     }
     this.#syncMedia(name);
@@ -541,7 +629,7 @@ export class ChunkifyPlayer extends HTMLElement {
   }
 
   #syncWatermark() {
-    const source = watermarkSource(this.getAttribute("watermark-src"));
+    const source = imageSource(this.getAttribute("watermark-src"));
     this.#watermark.dataset.position = this.watermarkPosition;
     // Media Chrome fades slotted chrome with the controls unless it is marked noautohide.
     this.#watermarkLayer.toggleAttribute("noautohide", !this.watermarkAutohide);
@@ -555,6 +643,33 @@ export class ChunkifyPlayer extends HTMLElement {
       this.#watermark.setAttribute("src", source);
     }
     this.#bindWatermarkController();
+  }
+
+  #syncBrand() {
+    const source = imageSource(this.getAttribute("brand-src"));
+    const href = linkTarget(this.getAttribute("brand-href"));
+    const label = this.brandLabel.trim();
+    if (href) {
+      this.#brand.href = href;
+      this.#brand.target = "_blank";
+      this.#brand.rel = "noopener noreferrer";
+    } else {
+      for (const attribute of ["href", "target", "rel"]) this.#brand.removeAttribute(attribute);
+    }
+    // A link needs a name; without one the logo is decorative.
+    const name = label || (href ? new URL(href).hostname : "");
+    if (name) this.#brand.setAttribute("aria-label", href ? `${name} (opens in a new tab)` : name);
+    else this.#brand.removeAttribute("aria-label");
+    if (name) this.#brand.title = name;
+    else this.#brand.removeAttribute("title");
+    this.#brand.toggleAttribute("aria-hidden", !name);
+    if (!source) {
+      this.#brandLogo.removeAttribute("src");
+      this.#brand.hidden = true;
+    } else if (this.#brandLogo.getAttribute("src") !== source) {
+      this.#brand.hidden = true;
+      this.#brandLogo.setAttribute("src", source);
+    }
   }
 
   /** Follow the controller's control visibility only while a logo is shown. */
@@ -907,7 +1022,7 @@ export class ChunkifyPlayer extends HTMLElement {
       && this.#theme.hasAttribute("noautoseektolive") === noAutoSeekToLive) return;
     const theme = createPlayerTheme(themeName, noAutoSeekToLive);
     this.#theme.replaceWith(theme);
-    theme.append(this.#media, this.#watermarkLayer);
+    theme.append(this.#media, this.#watermarkLayer, this.#brand);
     this.#theme = theme;
     this.#themeName = themeName;
   }
