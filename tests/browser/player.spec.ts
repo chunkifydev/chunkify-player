@@ -361,6 +361,187 @@ test("the bundled theme supports player-level control visibility variables", asy
   });
 });
 
+test("lays out the default theme as a full-width progress bar above one control row", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player controls muted
+      style="display:block;width:800px;height:450px" src="/tests/fixtures/media/video.mp4"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.readyState))
+    .toBeGreaterThanOrEqual(1);
+  const layout = () => player.evaluate((element: ChunkifyPlayer) => {
+    const root = element.shadowRoot!.querySelector("[part=theme]")!.shadowRoot!;
+    const controller = root.querySelector("media-controller")!.getBoundingClientRect();
+    const range = root.querySelector("media-time-range")!;
+    const bounds = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+    const bar = bounds("media-control-bar");
+    const track = range.shadowRoot!.querySelector("#track")!;
+    const thumb = range.shadowRoot!.querySelector("#thumb")!;
+    return {
+      rangeWidth: range.getBoundingClientRect().width,
+      rangeAboveBar: range.getBoundingClientRect().bottom <= bar.top,
+      barHeight: bar.height,
+      barBottomGap: controller.bottom - bar.bottom,
+      playLeft: bounds("media-control-bar media-play-button").left - controller.left,
+      timeAfterPlay: bounds("media-time-display").left >= bounds("media-control-bar media-play-button").right,
+      fullscreenRight: controller.right - bounds("media-fullscreen-button").right,
+      buttonBackground: getComputedStyle(root.querySelector("media-control-bar media-play-button")!).backgroundColor,
+      barBackground: getComputedStyle(root.querySelector("media-control-bar")!).backgroundColor,
+      gradient: getComputedStyle(root.querySelector(".player-gradient-bottom")!).backgroundImage,
+      trackHeight: Math.round(track.getBoundingClientRect().height),
+      thumbWidth: Math.round(thumb.getBoundingClientRect().width),
+      played: getComputedStyle(range.shadowRoot!.querySelector("#progress")!).backgroundColor,
+    };
+  });
+  await page.mouse.move(0, 0);
+  await expect.poll(layout).toMatchObject({
+    rangeWidth: 800,
+    rangeAboveBar: true,
+    barHeight: 40,
+    barBottomGap: 2,
+    playLeft: 8,
+    timeAfterPlay: true,
+    fullscreenRight: 8,
+    buttonBackground: "rgba(0, 0, 0, 0)",
+    barBackground: "rgba(0, 0, 0, 0)",
+    gradient: "linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.77))",
+    trackHeight: 2,
+    thumbWidth: 0,
+    played: "rgb(255, 255, 255)",
+  });
+
+  const range = (await player.locator("media-time-range").boundingBox())!;
+  await page.mouse.move(range.x + range.width / 2, range.y + range.height / 2);
+  await expect.poll(layout).toMatchObject({ trackHeight: 4, thumbWidth: 16 });
+
+  await player.evaluate((element: ChunkifyPlayer) => { element.accentColor = "rgb(207, 38, 38)"; });
+  await expect.poll(layout).toMatchObject({ played: "rgb(207, 38, 38)" });
+});
+
+test("shows the centered play button only before the first play", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player controls muted playsinline loop
+      style="width:800px;aspect-ratio:16/9" src="/tests/fixtures/media/video.mp4"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  const centered = player.locator("[slot=centered-chrome] media-play-button");
+  await expect(centered).toBeVisible();
+  expect((await centered.boundingBox())!.width).toBe(56);
+  // The triangle sits about 1px right of center, which reads as optically centered.
+  const glyphOffset = await centered.evaluate((button) => {
+    const svg = Array.from(button.querySelectorAll("svg")).find((icon) => icon.getBoundingClientRect().width > 0)!;
+    const box = svg.getBBox();
+    const icon = svg.getBoundingClientRect();
+    const bounds = button.getBoundingClientRect();
+    const scale = icon.width / svg.viewBox.baseVal.width;
+    return {
+      x: icon.left + (box.x + box.width / 2) * scale - (bounds.left + bounds.width / 2),
+      y: icon.top + (box.y + box.height / 2) * scale - (bounds.top + bounds.height / 2),
+    };
+  });
+  expect(glyphOffset.x).toBeGreaterThanOrEqual(0);
+  expect(glyphOffset.x).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(glyphOffset.y)).toBeLessThan(0.5);
+  const centeredStyle = () => centered.evaluate((button) => ({
+    background: getComputedStyle(button).backgroundColor,
+    width: Math.round(button.getBoundingClientRect().width),
+  }));
+  expect(await centeredStyle()).toEqual({ background: "rgba(0, 0, 0, 0.5)", width: 56 });
+  await centered.hover();
+  await expect.poll(centeredStyle).toEqual({ background: "rgba(0, 0, 0, 0.7)", width: 60 });
+  await centered.click();
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.paused)).toBe(false);
+  await expect(centered).toBeHidden();
+  await player.locator("media-control-bar media-play-button").click();
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.paused)).toBe(true);
+  await expect(centered).toBeHidden();
+  await expect(player.locator("media-control-bar")).toBeVisible();
+});
+
+test.describe("on touch screens", () => {
+  test.skip(({ browserName }) => browserName === "firefox", "Firefox cannot emulate a mobile device");
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("brings the centered play button back while paused", async ({ page }) => {
+    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true);
+    await page.evaluate(() => {
+      document.body.innerHTML = `<chunkify-player controls muted playsinline loop
+        style="width:800px;aspect-ratio:16/9" src="/tests/fixtures/media/video.mp4"></chunkify-player>`;
+    });
+    const player = page.locator("chunkify-player");
+    const centered = player.locator("[slot=centered-chrome] media-play-button");
+    await centered.click();
+    await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.paused)).toBe(false);
+    await expect(centered).toBeHidden();
+    await player.evaluate((element: ChunkifyPlayer) => element.media.pause());
+    await expect(centered).toBeVisible();
+    await centered.click();
+    await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.paused)).toBe(false);
+    await expect(centered).toBeHidden();
+  });
+});
+
+for (const width of [200, 320, 800]) {
+  test(`keeps one control row with touch-sized buttons at ${width}px`, async ({ page }) => {
+    await page.evaluate((width) => {
+      document.body.innerHTML = `<chunkify-player controls muted
+        style="display:block;width:${width}px;aspect-ratio:16/9" src="/tests/fixtures/media/video.mp4">
+        <track kind="captions" srclang="en" label="English" src="/tests/fixtures/media/captions-en.vtt" />
+      </chunkify-player>`;
+    }, width);
+    const player = page.locator("chunkify-player");
+    await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => {
+      const root = element.shadowRoot!.querySelector("[part=theme]")!.shadowRoot!;
+      const visible = Array.from(root.querySelectorAll<HTMLElement>("media-control-bar > *, .volume > *"))
+        .filter((control) => control.getBoundingClientRect().width > 0);
+      const buttons = visible.filter((control) => control.classList.contains("control-button"));
+      const tops = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+      return {
+        rows: tops.size,
+        sizes: [...new Set(buttons.map((button) => `${button.offsetWidth}x${button.offsetHeight}`))],
+        time: visible.some((control) => control.localName === "media-time-display"),
+        captions: visible.some((control) => control.localName === "media-captions-menu-button"),
+        fullscreen: visible.some((control) => control.localName === "media-fullscreen-button"),
+      };
+    })).toEqual({
+      rows: 1,
+      sizes: ["36x36"],
+      time: width >= 600,
+      captions: width >= 240,
+      fullscreen: true,
+    });
+  });
+}
+
+test("hides the progress bar and time for live streams", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player controls muted
+      style="width:800px;aspect-ratio:16/9" src="/tests/fixtures/media/live.m3u8"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  await expect(player.locator("media-time-range")).toBeHidden();
+  await expect(player.locator("media-time-display")).toBeHidden();
+  await expect(player.locator("media-control-bar media-play-button")).toBeVisible();
+});
+
+test("keeps the classic theme available by name", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player controls theme="classic"
+      style="display:block;width:800px;height:450px"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  expect(await player.evaluate((element: ChunkifyPlayer) => {
+    const root = element.shadowRoot!.querySelector("[part=theme]")!.shadowRoot!;
+    const bar = root.querySelector("media-control-bar")!;
+    return {
+      theme: element.theme,
+      radius: getComputedStyle(bar).borderRadius,
+      rangeInBar: Boolean(bar.querySelector("media-time-range")),
+      smallButtons: root.querySelectorAll(".small-button").length > 0,
+    };
+  })).toEqual({ theme: "classic", radius: "9999px", rangeInBar: true, smallButtons: true });
+});
+
 for (const source of ["master.m3u8", "video.mp4"] as const) {
   for (const width of [320, 800]) {
     test(`changes playback speed in ${source} at ${width}px`, async ({ page }) => {
@@ -381,7 +562,7 @@ for (const source of ["master.m3u8", "video.mp4"] as const) {
       await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.readyState))
         .toBeGreaterThanOrEqual(source === "video.mp4" ? 1 : 2);
       await expect(button).toBeVisible();
-      expect((await button.boundingBox())!.width).toBe(width < 600 ? 48 : 32);
+      expect((await button.boundingBox())!.width).toBe(36);
       await expect(menu).toBeHidden();
       await button.click();
       await expect(menu).toBeVisible();
@@ -500,7 +681,7 @@ for (const width of [480, 560, 800, 1200]) {
   });
 }
 
-for (const [width, height] of [[480, 270], [800, 240]]) {
+for (const [width, height] of [[480, 230], [800, 240]]) {
   test(`slides settings down to fit a short ${width}x${height} player`, async ({ page }) => {
     const hlsJsSupported = await page.evaluate(async () => (await import("hls-video-element")).Hls.isSupported());
     test.skip(!hlsJsSupported, "This browser uses native HLS playback");
@@ -1024,7 +1205,7 @@ test("keeps the theme and controls inside a fixed player box", async ({ page }) 
     const controlBar = theme?.shadowRoot?.querySelector("media-control-bar");
     const themeBounds = theme?.getBoundingClientRect();
     const controlBounds = controlBar?.getBoundingClientRect();
-    const iconCenterOffsets = Array.from(theme?.shadowRoot?.querySelectorAll<HTMLElement>(".small-button") ?? [])
+    const iconCenterOffsets = Array.from(theme?.shadowRoot?.querySelectorAll<HTMLElement>(".control-button") ?? [])
       .filter((button) => button.getBoundingClientRect().width > 0)
       .map((button) => {
         const buttonBounds = button.getBoundingClientRect();

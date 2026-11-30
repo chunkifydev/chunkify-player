@@ -1,82 +1,18 @@
-// Adapted from the Player.style Demuxed 2022 theme. See THIRD_PARTY_NOTICES.md.
+// Flat controls on a bottom gradient: a full-width progress bar above one row of buttons.
+// The settings menu markup and layout are shared with the classic theme.
 export const defaultThemeMarkup = String.raw`
 <style>
   :host {
-    --media-primary-color: black;
-    --media-tertiary-color: var(--media-accent-color, #7596CC);
-    --media-text-color: white;
-    --media-control-hover-background: transparent;
-
-    --media-range-track-height: 6px;
-    --media-range-bar-color: white;
-    --media-range-track-background: rgba(0,0,0,0.4);
-    --media-range-track-border-radius: 9999px;
-
-    --media-range-thumb-background: var(--media-tertiary-color);
-    --media-range-thumb-width: 14px;
-    --media-range-thumb-height: 14px;
+    display: block;
+    width: 100%;
+    --media-primary-color: rgb(231 233 234);
+    --media-secondary-color: transparent;
+    --media-text-color: var(--media-primary-color);
+    --media-icon-color: var(--media-primary-color);
+    --media-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --media-control-background: transparent;
+    --media-control-hover-background: rgb(255 255 255 / 0.1);
     --media-tooltip-display: none;
-  }
-
-  :host([mediastreamtype="live"]) media-time-range,
-  :host([mediastreamtype="live"]) media-time-display {
-    opacity: 0;
-  }
-
-  media-control-bar {
-    position: relative;
-    margin: 30px;
-    padding: 10px 14px;
-    border-radius: 9999px;
-    background: rgba(0,0,0,0.2);
-    align-items: center;
-  }
-
-  media-control-bar :first-child {
-    margin: 0 5px 0 0;
-  }
-
-  media-control-bar :last-child {
-    margin: 0 0 0 5px;
-  }
-
-  .small-button {
-    position: relative;
-    flex: none;
-    margin: 0 5px;
-    display: flex;
-    align-items: center;
-    justify-items: center;
-    height: 32px;
-    width: 32px;
-    background: var(--media-secondary-color, white);
-    border-radius: 9999px;
-  }
-
-  media-cast-button.small-button {
-    display: var(--cast-button, flex);
-  }
-
-  media-airplay-button.small-button {
-    display: var(--airplay-button, flex);
-  }
-
-  media-play-button.small-button {
-    display: var(--play-button, flex);
-  }
-
-  media-mute-button.small-button {
-    display: var(--mute-button, flex);
-  }
-
-  media-captions-menu-button.small-button {
-    display: var(--captions-button, flex);
-  }
-
-  media-settings-menu-button.small-button {
-    display: var(--settings-button, var(--playback-rate-button, flex));
-    touch-action: manipulation;
-    user-select: none;
   }
 
   media-controller {
@@ -87,6 +23,229 @@ export const defaultThemeMarkup = String.raw`
     overflow: clip;
   }
 
+  .player-gradient-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 96px;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.77));
+  }
+
+  /* Progress bar: 2px at rest, 4px with a 16px thumb while hovered or focused. */
+  media-time-range {
+    align-self: stretch;
+    width: 100%;
+    height: 16px;
+    padding: 0;
+    background: transparent;
+    --media-range-padding: 0;
+    --media-range-track-height: 4px;
+    --media-range-track-border-radius: 8px;
+    --media-range-track-background: rgb(255 255 255 / 0.33);
+    --media-range-bar-color: var(--media-accent-color, white);
+    --media-time-buffered-color: rgb(255 255 255 / 0.2);
+    --media-range-thumb-width: 16px;
+    --media-range-thumb-height: 16px;
+    --media-range-thumb-border-radius: 9999px;
+    --media-range-thumb-background: var(--media-accent-color, white);
+    --media-range-thumb-transform: scale(0);
+    --media-range-thumb-transition: transform 0.15s ease;
+    --media-preview-time-text-shadow: 0 0 4px rgb(0 0 0 / 0.6);
+  }
+
+  media-time-range::part(track) {
+    transform: scaleY(0.5);
+    transition: transform 0.15s ease;
+  }
+
+  media-time-range:hover,
+  media-time-range:focus-within {
+    --media-range-thumb-transform: scale(1);
+  }
+
+  media-time-range:hover::part(track),
+  media-time-range:focus-within::part(track) {
+    transform: none;
+  }
+
+  @media (hover: none) {
+    media-time-range {
+      --media-range-thumb-transform: scale(0.75);
+    }
+
+    media-time-range::part(track) {
+      transform: none;
+    }
+  }
+
+  media-control-bar {
+    position: relative;
+    align-self: stretch;
+    align-items: center;
+    gap: 2px;
+    height: 40px;
+    margin-bottom: 2px;
+    padding: 0 8px;
+  }
+
+  .spacer {
+    flex: 1 1 auto;
+  }
+
+  .control-button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 9999px;
+    background: var(--media-secondary-color, transparent);
+    color: var(--media-icon-color);
+    transition: background-color 0.15s ease;
+    --media-button-icon-width: 24px;
+    --media-button-icon-height: 24px;
+  }
+
+  .control-button:hover {
+    background: var(--media-control-hover-background);
+  }
+
+  .control-button svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .control-button svg .fill {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .control-button svg .tint {
+    fill: currentColor;
+    fill-opacity: 0.3;
+  }
+
+  media-play-button.control-button { display: var(--play-button, inline-flex); }
+  media-mute-button.control-button { display: var(--mute-button, inline-flex); }
+  media-captions-menu-button.control-button { display: var(--captions-button, inline-flex); }
+  media-pip-button.control-button { display: var(--pip-button, inline-flex); }
+  media-fullscreen-button.control-button { display: var(--fullscreen-button, inline-flex); }
+  media-airplay-button.control-button { display: var(--airplay-button, inline-flex); }
+  media-cast-button.control-button { display: var(--cast-button, inline-flex); }
+
+  media-settings-menu-button.control-button {
+    display: var(--settings-button, var(--playback-rate-button, inline-flex));
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  media-time-display {
+    flex: none;
+    padding: 0 8px;
+    background: transparent;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    --media-control-hover-background: transparent;
+  }
+
+  media-time-display, media-preview-time-display {
+    font-family: var(--media-font-family);
+  }
+
+  /* The volume slider opens to the left of the mute button on hover or focus. */
+  .volume {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+  }
+
+  .volume-range-wrapper {
+    display: flex;
+    align-items: center;
+    width: 0;
+    height: 36px;
+    overflow: hidden;
+    transition: width 0.15s ease;
+  }
+
+  .volume:hover .volume-range-wrapper,
+  .volume:focus-within .volume-range-wrapper {
+    width: 72px;
+  }
+
+  media-volume-range {
+    flex: none;
+    width: 72px;
+    height: 36px;
+    background: transparent;
+    --media-range-padding: 6px;
+    --media-range-track-height: 3px;
+    --media-range-track-border-radius: 8px;
+    --media-range-track-background: rgb(255 255 255 / 0.33);
+    --media-range-bar-color: var(--media-accent-color, white);
+    --media-range-thumb-width: 12px;
+    --media-range-thumb-height: 12px;
+    --media-range-thumb-background: var(--media-accent-color, white);
+  }
+
+  /* A small, discreet play button in the middle before the first play, and while paused on touch screens. */
+  div[slot="centered-chrome"] media-play-button {
+    display: var(--play-button, inline-flex);
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.5);
+    color: white;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+    --media-button-icon-width: 28px;
+    --media-button-icon-height: 28px;
+  }
+
+  div[slot="centered-chrome"] media-play-button:hover {
+    background: rgb(0 0 0 / 0.7);
+    transform: scale(1.08);
+  }
+
+  div[slot="centered-chrome"] media-play-button svg {
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    fill: currentColor;
+  }
+
+  media-controller[mediahasplayed] div[slot="centered-chrome"] {
+    display: none;
+  }
+
+  /* The row's play button is a small corner target on touch screens, so paused videos keep the middle one. */
+  @media (hover: none) {
+    media-controller[mediahasplayed][mediapaused] div[slot="centered-chrome"] {
+      display: block;
+    }
+  }
+
+  /* Live streams have no seekable timeline to show. */
+  media-controller[mediastreamtype="live"] media-time-range {
+    visibility: hidden;
+  }
+
+  media-controller[mediastreamtype="live"] media-time-display {
+    display: none;
+  }
+
   media-controller > media-captions-menu,
   chunkify-settings-menu {
     --media-menu-background: rgb(20 20 30 / 0.95);
@@ -95,8 +254,10 @@ export const defaultThemeMarkup = String.raw`
 
   media-controller > media-captions-menu {
     position: absolute;
-    bottom: 76px;
-    right: 80px;
+    bottom: 48px;
+    right: 12px;
+    z-index: 2;
+    --media-menu-max-height: calc(100% - 60px);
   }
 
   /*
@@ -115,8 +276,8 @@ export const defaultThemeMarkup = String.raw`
     justify-content: flex-end;
     align-items: flex-end;
     pointer-events: none;
-    /* 30px bar margin + 10px bar padding + 32px gear + 4px gap, minus the 12px layer inset. */
-    --settings-menu-gear-offset: 64px;
+    /* 2px bar margin + 2px button inset + 36px gear + 4px gap, minus the 12px layer inset. */
+    --settings-menu-gear-offset: 32px;
   }
 
   .settings-menu-layer::after {
@@ -131,7 +292,7 @@ export const defaultThemeMarkup = String.raw`
     bottom: auto;
     flex: none;
     z-index: 2;
-    width: 300px;
+    width: min(300px, calc(100% - 24px));
     /* Keep Media Chrome's submenu minimum width within the responsive width. */
     min-width: 0 !important;
     border-radius: 12px;
@@ -173,219 +334,21 @@ export const defaultThemeMarkup = String.raw`
     display: none;
   }
 
-  media-pip-button.small-button {
-    display: var(--pip-button, flex);
-  }
-
-  media-fullscreen-button.small-button {
-    display: var(--fullscreen-button, flex);
-  }
-
-  .small-button svg {
-    position: absolute;
-    overflow: hidden;
-    width: 100%;
-    height: 20px;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .small-button:hover {
-    box-shadow: 0 0 0 calc(2px) var(--media-tertiary-color);
-  }
-
-  div[slot="centered-chrome"] media-play-button {
-    position: relative;
-    flex: none;
-    display: var(--play-button, flex);
-    margin-bottom: 10px;
-    align-items: center;
-    justify-items: center;
-    height: 96px;
-    width: 96px;
-    background: rgb(0 0 0 / 0.8);
-    border-radius: 9999px;
-  }
-
-  div[slot="centered-chrome"] media-play-button:hover {
-    box-shadow: 0 0 0 calc(2px) var(--media-tertiary-color);
-  }
-
-  div[slot="centered-chrome"] media-play-button svg {
-    fill: #fff;
-    height: 64px;
-  }
-
-  media-time-range {
-    --media-secondary-color: transparent;
-    height: 32px;
-    margin: 0 8px 0 0;
-  }
-
-  media-volume-range {
-    height: 100%;
-  }
-
-  media-time-display {
-    --media-secondary-color: transparent;
-    min-width: 92px;
-    padding: 0 6px 3px 8px;
-  }
-
-  media-time-display, media-preview-time-display {
-    font-size: 14px;
-    font-family: sofia-pro, sans-serif;
-  }
-
-  .player-gradient-bottom {
-    padding-top: 37px;
-    position: absolute;
-    width: 100%;
-    height: 200px;
-    bottom: 0;
-    pointer-events: none;
-    background-position: bottom;
-    background-repeat: repeat-x;
-    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAACqCAYAAABsziWkAAAAAXNSR0IArs4c6QAAAQVJREFUOE9lyNdHBQAAhfHb3nvvuu2997jNe29TJJEkkkgSSSSJJJJEEkkiifRH5jsP56Xz8PM5gcC/xfDEmjhKxEOCSaREEiSbFEqkQppJpzJMJiWyINvkUCIX8kw+JQqg0BRRxaaEEqVQZsopUQGVpooS1VBjglStqaNEPTSYRko0QbNpoUQrtJl2qsN0UqILuk0PJXqhz/RTYgAGzRA1bEYoMQpjZpwSExAyk5SYgmkzQ82aOUqEIWKilJiHBbNIiSVYhhVYhTVYhw3YhC3Yhh3YhT3YhwM4hCM4hhM4hTM4hwu4hCu4hhu4hTu4hwd4hCd4hhd4hTd4hw/4hC/4hh/4/QM2/id28uIEJAAAAABJRU5ErkJggg==");
-  }
-
-  div[slot="top-chrome"] {
-    width: calc(100% - 36px);
-    display: flex;
-    flex-direction: row-reverse;
-    padding-right: 36px;
-  }
-
-  div[slot="top-chrome"] .small-button {
-    margin: 32px 8px;
-  }
-
-  media-controller[breakpointsm] .media-volume-wrapper {
-    position: relative;
-    padding-left: 6px;
-  }
-
-  .media-volume-range-wrapper {
-    width: 122px;
-    height: 34px;
-    overflow: hidden;
-    opacity: 0;
-    transform: rotate(-90deg);
-    position: absolute;
-    top: -75px;
-    left: -52px;
-    border-left: 16px solid transparent;
-  }
-
-  media-volume-range {
-    border-radius: 0 9999px 9999px 0;
-    background: rgba(0,0,0,0.2);
-    --media-range-track-width: 80px;
-  }
-
-  media-mute-button:hover + .media-volume-range-wrapper,
-  media-mute-button:focus + .media-volume-range-wrapper,
-  media-mute-button:focus-within + .media-volume-range-wrapper,
-  .media-volume-range-wrapper:hover,
-  .media-volume-range-wrapper:focus,
-  .media-volume-range-wrapper:focus-within {
-    opacity: 1;
+  /* Narrow players keep one row and drop the time and secondary buttons first. */
+  media-controller:not([breakpointsm]) media-time-display,
+  media-controller:not([breakpointsm]) media-pip-button,
+  media-controller:not([breakpointsm]) media-airplay-button,
+  media-controller:not([breakpointsm]) media-cast-button {
+    display: none;
   }
 
   media-controller:not([breakpointsm]) media-control-bar {
-    position: static;
-    background: transparent;
-    margin: 0;
-    padding: 22px 15px;
+    padding: 0 4px;
   }
 
-  media-controller:not([breakpointsm]) media-time-display,
-  media-controller:not([breakpointsm]) .media-volume-range-wrapper {
+  /* Subtitles stay reachable from the settings menu on very small embeds. */
+  media-controller:not([breakpointxxs]) media-captions-menu-button {
     display: none;
-  }
-
-  media-controller:not([breakpointsm]) .small-button {
-    display: none;
-    width: 48px;
-    height: 48px;
-  }
-
-  media-controller:not([breakpointsm]) .small-button svg {
-    transform: scale(1.4);
-  }
-
-  media-controller:not([breakpointsm]) div[slot="top-chrome"] {
-    width: calc(100% - 13px);
-    padding-right: 13px;
-  }
-
-  media-controller:not([breakpointsm]) div[slot="top-chrome"] .small-button {
-    margin: 22px 7px;
-  }
-
-  media-controller:not([breakpointsm]) div[slot="top-chrome"] media-cast-button.small-button {
-    display: var(--cast-button, flex);
-  }
-
-  media-controller:not([breakpointsm]) div[slot="top-chrome"] media-airplay-button.small-button {
-    display: var(--airplay-button, flex);
-  }
-
-  media-controller:not([breakpointsm]) media-fullscreen-button.small-button {
-    display: var(--fullscreen-button, flex);
-  }
-
-  media-controller:not([breakpointsm]) media-airplay-button[mediaairplayunavailable].small-button {
-    display: none;
-  }
-
-  media-controller:not([breakpointsm]) media-cast-button[mediacastunavailable].small-button {
-    display: none;
-  }
-
-  media-controller:not([breakpointsm]) media-mute-button.small-button {
-    display: var(--mute-button, flex);
-  }
-
-  media-controller:not([breakpointsm]) media-settings-menu-button.small-button {
-    display: var(--settings-button, var(--playback-rate-button, flex));
-  }
-
-  media-controller:not([breakpointsm]) .settings-menu-layer {
-    /* 22px bar padding + 48px gear + 4px gap, minus the 12px layer inset. */
-    --settings-menu-gear-offset: 62px;
-  }
-
-  media-controller:not([breakpointsm]) chunkify-settings-menu {
-    right: 12px;
-    width: min(300px, calc(100% - 24px));
-  }
-
-  media-controller:not([breakpointsm]) media-captions-menu-button.small-button {
-    display: var(--captions-button, flex);
-    position: absolute;
-    top: 22px;
-    left: 16px;
-  }
-
-  media-controller:not([breakpointsm]) > media-captions-menu {
-    z-index: 2;
-    top: 12px;
-    left: 82px;
-    bottom: auto;
-    right: auto;
-    --media-menu-max-height: calc(100% - 24px);
-  }
-
-  media-controller:not([breakpointsm]) div[slot="centered-chrome"] media-play-button {
-    z-index: 1;
-    height: 72px;
-    width: 72px;
-  }
-
-  media-controller:not([breakpointsm]) div[slot="centered-chrome"] media-play-button svg {
-    margin-left: -2px;
-    height: 48px;
   }
 
   media-captions-menu-button:not([mediasubtitleslist]),
@@ -396,9 +359,8 @@ export const defaultThemeMarkup = String.raw`
     display: none !important;
   }
 
-  :host { display: block; width: 100%; }
-
   :host(:not([controls])) media-control-bar,
+  :host(:not([controls])) media-time-range,
   :host(:not([controls])) [slot="centered-chrome"],
   :host(:not([controls])) .player-gradient-bottom {
     display: none;
@@ -407,13 +369,10 @@ export const defaultThemeMarkup = String.raw`
   :host(:not([controls])) chunkify-settings-menu {
     --media-menu-display: none;
   }
-
-  .small-button { padding: 0; }
-  .small-button svg { left: 0; }
 </style>
 
 <media-controller
-  breakpoints="xs:360 sm:600 md:760 lg:960 xl:1100"
+  breakpoints="xxs:240 xs:360 sm:600 md:760 lg:960 xl:1100"
   defaultsubtitles="{{defaultsubtitles}}"
   defaultduration="{{defaultduration}}"
   gesturesdisabled="{{disabled}}"
@@ -425,56 +384,55 @@ export const defaultThemeMarkup = String.raw`
   <slot name="poster" slot="poster"></slot>
   <media-error-dialog slot="dialog"></media-error-dialog>
   <div class="player-gradient-bottom"></div>
-  <div slot="top-chrome">
-    <media-cast-button class="small-button">
-      <svg slot="enter" viewBox="0 0 26 26"><path d="M2.5 18.5v3h3c0-1.7-1.34-3-3-3ZM2.5 14.5v2c2.76 0 5 2.2 5 5h2c0-3.87-3.13-7-7-7Z"/><path d="M2.5 10.5v2c4.97 0 9 4 9 9h2c0-6.08-4.93-11-11-11Z"/><path d="M22.5 3.5h-18c-1.1 0-2 .9-2 2v3h2v-3h18v14h-7v2h7c1.1 0 2-.9 2-2v-14c0-1.1-.9-2-2-2Z"/></svg>
-      <svg slot="exit" viewBox="0 0 26 26"><path d="M2.5 18.5v3h3c0-1.7-1.34-3-3-3ZM2.5 14.5v2c2.76 0 5 2.2 5 5h2c0-3.87-3.13-7-7-7Z"/><path d="M2.5 10.5v2c4.97 0 9 4 9 9h2c0-6.08-4.93-11-11-11Z"/><path d="M22.5 3.5h-18c-1.1 0-2 .9-2 2v3h2v-3h18v14h-7v2h7c1.1 0 2-.9 2-2v-14c0-1.1-.9-2-2-2Z"/></svg>
-    </media-cast-button>
-    <media-airplay-button class="small-button">
-      <svg slot="icon" viewBox="0 0 23 23"><path d="M20.88 3.5H2.62a.87.87 0 0 0-.87.87v13.26a.87.87 0 0 0 .87.87h3.4l1.73-2h-4v-11h16v11h-4l1.72 2h3.4a.87.87 0 0 0 .87-.87V4.37a.87.87 0 0 0-.86-.87Zm-8.75 11.44a.5.5 0 0 0-.76 0l-4.91 5.73a.5.5 0 0 0 .38.83h9.82a.501.501 0 0 0 .38-.83l-4.91-5.73Z"/></svg>
-    </media-airplay-button>
-  </div>
   <div slot="centered-chrome">
     <media-play-button>
-      <svg slot="play" viewBox="0 0 16 16"><path d="M13.6 7.2 5.1 3c-.6-.3-1.2.1-1.2.7v8.5c0 .6.7 1 1.2.7l8.5-4.2c.6-.3.6-1.1 0-1.5z"/></svg>
-      <svg slot="pause" viewBox="0 0 16 16"><path d="M11.8 14c-.5 0-.9-.4-.9-.9V2.9c0-.5.4-.9.9-.9s.9.4.9.9v10.2c0 .5-.4.9-.9.9zM4.1 14c-.5 0-.9-.4-.9-.9V2.9c0-.5.4-.9.9-.9s.9.4.9.9v10.2c-.1.5-.5.9-.9.9z"/></svg>
+      <svg slot="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 5.6v12.8a1 1 0 0 0 1.5.86l10.7-6.4a1 1 0 0 0 0-1.72L8.1 4.74A1 1 0 0 0 6.6 5.6Z"/></svg>
+      <svg slot="pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
     </media-play-button>
   </div>
+  <media-time-range>
+    <media-preview-thumbnail slot="preview"></media-preview-thumbnail>
+    <media-preview-time-display slot="preview"></media-preview-time-display>
+  </media-time-range>
   <media-control-bar>
-    <media-play-button class="small-button">
-      <svg slot="play" viewBox="0 0 16 16"><path d="M13.6 7.2 5.1 3c-.6-.3-1.2.1-1.2.7v8.5c0 .6.7 1 1.2.7l8.5-4.2c.6-.3.6-1.1 0-1.5z"/></svg>
-      <svg slot="pause" viewBox="0 0 16 16"><path d="M11.8 14c-.5 0-.9-.4-.9-.9V2.9c0-.5.4-.9.9-.9s.9.4.9.9v10.2c0 .5-.4.9-.9.9zM4.1 14c-.5 0-.9-.4-.9-.9V2.9c0-.5.4-.9.9-.9s.9.4.9.9v10.2c-.1.5-.5.9-.9.9z"/></svg>
+    <media-play-button class="control-button">
+      <svg slot="play" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6.6 5.6v12.8a1 1 0 0 0 1.5.86l10.7-6.4a1 1 0 0 0 0-1.72L8.1 4.74A1 1 0 0 0 6.6 5.6Z"/></svg>
+      <svg slot="pause" viewBox="0 0 24 24" aria-hidden="true"><rect class="fill" x="6" y="5" width="4" height="14" rx="1"/><rect class="fill" x="14" y="5" width="4" height="14" rx="1"/></svg>
     </media-play-button>
-    <div class="media-volume-wrapper">
-      <media-mute-button class="small-button">
-        <svg slot="off" viewBox="0 0 16 16"><path d="M7 2.2 4.2 5.1v.1H1.4c-.5 0-.9.4-.9.9V10c0 .5.4.9.9.9h2.8L7 13.8c.3.3.8.1.8-.3v-11c0-.4-.5-.6-.8-.3ZM13.4 8l2-2" fill-rule="nonzero"/><path d="M15.622 5.479a.606.606 0 0 1 0 .857l-4.286 4.286a.606.606 0 1 1-.857-.857l4.286-4.286a.606.606 0 0 1 .857 0Z"/><path d="M10.479 5.479a.606.606 0 0 0 0 .857l4.286 4.286a.606.606 0 1 0 .857-.857l-4.286-4.286a.606.606 0 0 0-.857 0Z"/></svg>
-        <svg slot="low" viewBox="0 0 16 16"><path d="m7.1 2.2-2.8 3H1.5c-.5 0-.9.4-.9.9V10c0 .5.4.9.9.9h2.8l2.8 2.9c.3.3.8.1.8-.3v-11c0-.4-.5-.6-.8-.3zM10.3 11.4c-.2 0-.3-.1-.4-.2-.3-.3-.3-.6 0-.9.6-.6 1-1.4 1-2.3s-.4-1.6-1-2.3c-.3-.3-.3-.6 0-.9.3-.3.6-.3.9 0 .9.8 1.4 2 1.4 3.2s-.5 2.3-1.4 3.2c-.2.2-.4.2-.5.2z"/></svg>
-        <svg slot="medium" viewBox="0 0 16 16"><path d="m7.1 2.2-2.8 3H1.5c-.5 0-.9.4-.9.9V10c0 .5.4.9.9.9h2.8l2.8 2.9c.3.3.8.1.8-.3v-11c0-.4-.5-.6-.8-.3zM12.6 13.8c-.2 0-.3-.1-.4-.2-.3-.3-.3-.6 0-.9 1.3-1.2 2-2.8 2-4.5s-.7-3.3-2-4.5c-.3-.3-.3-.6 0-.9.3-.3.6-.3.9 0 1.5 1.5 2.3 3.4 2.3 5.4 0 2.1-.8 4-2.3 5.4-.2.1-.4.2-.5.2z"/><path d="M10.3 11.4c-.2 0-.3-.1-.4-.2-.3-.3-.3-.6 0-.9.6-.6 1-1.4 1-2.3s-.4-1.6-1-2.3c-.3-.3-.3-.6 0-.9.3-.3.6-.3.9 0 .9.8 1.4 2 1.4 3.2s-.5 2.3-1.4 3.2c-.2.2-.4.2-.5.2z"/></svg>
-        <svg slot="high" viewBox="0 0 16 16"><path d="m7.1 2.2-2.8 3H1.5c-.5 0-.9.4-.9.9V10c0 .5.4.9.9.9h2.8l2.8 2.9c.3.3.8.1.8-.3v-11c0-.4-.5-.6-.8-.3zM12.6 13.8c-.2 0-.3-.1-.4-.2-.3-.3-.3-.6 0-.9 1.3-1.2 2-2.8 2-4.5s-.7-3.3-2-4.5c-.3-.3-.3-.6 0-.9.3-.3.6-.3.9 0 1.5 1.5 2.3 3.4 2.3 5.4 0 2.1-.8 4-2.3 5.4-.2.1-.4.2-.5.2z"/><path d="M10.3 11.4c-.2 0-.3-.1-.4-.2-.3-.3-.3-.6 0-.9.6-.6 1-1.4 1-2.3s-.4-1.6-1-2.3c-.3-.3-.3-.6 0-.9.3-.3.6-.3.9 0 .9.8 1.4 2 1.4 3.2s-.5 2.3-1.4 3.2c-.2.2-.4.2-.5.2z"/></svg>
+    <media-time-display showduration></media-time-display>
+    <span class="spacer"></span>
+    <media-captions-menu-button class="control-button" invoketarget="captions-menu">
+      <svg slot="off" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.3a2 2 0 1 0 0 3.4M16.5 10.3a2 2 0 1 0 0 3.4"/></svg>
+      <svg slot="on" viewBox="0 0 24 24" aria-hidden="true"><rect class="tint" x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.3a2 2 0 1 0 0 3.4M16.5 10.3a2 2 0 1 0 0 3.4"/></svg>
+    </media-captions-menu-button>
+    <div class="volume">
+      <media-mute-button class="control-button">
+        <svg slot="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>
+        <svg slot="low" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/></svg>
+        <svg slot="medium" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>
+        <svg slot="high" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3l5-4v13l-5-4H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>
       </media-mute-button>
-      <div class="media-volume-range-wrapper">
+      <div class="volume-range-wrapper">
         <media-volume-range></media-volume-range>
       </div>
     </div>
-    <media-time-display showduration></media-time-display>
-    <media-time-range>
-      <media-preview-thumbnail slot="preview"></media-preview-thumbnail>
-      <media-preview-time-display slot="preview"></media-preview-time-display>
-    </media-time-range>
-    <media-settings-menu-button class="small-button" invoketarget="settings-menu">
-      <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m19.14 12.94.04-.94-.04-.94 2.03-1.58a.49.49 0 0 0 .12-.64l-1.92-3.32a.49.49 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.42h-3.82a.48.48 0 0 0-.48.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.61.22L2.71 8.84a.49.49 0 0 0 .12.64l2.03 1.58-.04.94.04.94-2.03 1.58a.49.49 0 0 0-.12.64l1.92 3.32c.12.22.38.31.61.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.04.24.24.42.48.42h3.82c.24 0 .44-.18.48-.42l.36-2.54a7.1 7.1 0 0 0 1.62-.94l2.39.96c.23.09.49 0 .61-.22l1.92-3.32a.49.49 0 0 0-.12-.64l-2.03-1.58ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+    <media-settings-menu-button class="control-button" invoketarget="settings-menu">
+      <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m19.14 12.94.04-.94-.04-.94 2.03-1.58a.49.49 0 0 0 .12-.64l-1.92-3.32a.49.49 0 0 0-.61-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.42h-3.82a.48.48 0 0 0-.48.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.61.22L2.71 8.84a.49.49 0 0 0 .12.64l2.03 1.58-.04.94.04.94-2.03 1.58a.49.49 0 0 0-.12.64l1.92 3.32c.12.22.38.31.61.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.04.24.24.42.48.42h3.82c.24 0 .44-.18.48-.42l.36-2.54a7.1 7.1 0 0 0 1.62-.94l2.39.96c.23.09.49 0 .61-.22l1.92-3.32a.49.49 0 0 0-.12-.64l-2.03-1.58Z"/><circle cx="12" cy="12" r="3"/></svg>
     </media-settings-menu-button>
-    <media-captions-menu-button class="small-button" invoketarget="captions-menu">
-      <svg slot="off" viewBox="0 0 16 16"><path d="M12.6 13.7H3.4C2 13.7.8 12.6.8 11.1V4.9c0-1.4 1.1-2.6 2.6-2.6h9.3c1.4 0 2.6 1.1 2.6 2.6v6.2c-.1 1.5-1.3 2.6-2.7 2.6z"/><path fill="#fff" d="M4.7 8H3.2c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h1.5c.2 0 .4.2.4.4s-.2.4-.4.4zM12.5 8H6.7c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h5.7c.2 0 .4.2.4.4s-.1.4-.3.4zM7.7 10.2H3.2c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h4.6c.2 0 .4.2.4.4-.1.2-.3.4-.5.4zM12.5 10.2H9.8c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h2.7c.2 0 .4.2.4.4s-.2.4-.4.4z"/></svg>
-      <svg slot="on" viewBox="0 0 16 16"><path d="M4.7 8H3.2c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h1.5c.2 0 .4.2.4.4s-.2.4-.4.4zM12.5 8H6.7c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h5.7c.2 0 .4.2.4.4s-.1.4-.3.4zM7.7 10.2H3.2c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h4.6c.2 0 .4.2.4.4-.1.2-.3.4-.5.4zM12.5 10.2H9.8c-.2 0-.4-.2-.4-.4s.2-.4.4-.4h2.7c.2 0 .4.2.4.4s-.2.4-.4.4z"/></svg>
-    </media-captions-menu-button>
-    <media-pip-button class="small-button">
-      <svg slot="enter" viewBox="0 0 16 16"><path d="M14.2 13.1H1.8c-.4 0-.7-.3-.7-.7V3.5c0-.4.3-.7.7-.7h12.3c.4 0 .7.3.7.7v8.9c.1.5-.2.7-.6.7zM2.5 11.8h11V4.3h-11v7.5z"/><path d="M7.2 7.3h5.1v3.1H7.2z"/></svg>
-      <svg slot="exit" viewBox="0 0 16 16"><path d="M14.2 13.1H1.8c-.4 0-.7-.3-.7-.7V3.5c0-.4.3-.7.7-.7h12.3c.4 0 .7.3.7.7v8.9c.1.5-.2.7-.6.7zM2.5 11.8h11V4.3h-11v7.5z"/><path d="M7.2 7.3h5.1v3.1H7.2z"/></svg>
+    <media-airplay-button class="control-button">
+      <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="m12 14.5 4.5 5.5h-9Z"/></svg>
+    </media-airplay-button>
+    <media-cast-button class="control-button">
+      <svg slot="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><path class="fill" d="M3 19a1 1 0 1 1 1 1H3Z"/></svg>
+      <svg slot="exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><path class="tint" d="M7 8h10v8h-3.5"/><path class="fill" d="M3 19a1 1 0 1 1 1 1H3Z"/></svg>
+    </media-cast-button>
+    <media-pip-button class="control-button">
+      <svg slot="enter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect class="fill" x="12" y="11.5" width="6" height="4.5" rx="1"/></svg>
+      <svg slot="exit" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect class="fill" x="6" y="8" width="6" height="4.5" rx="1"/></svg>
     </media-pip-button>
-    <media-fullscreen-button class="small-button">
-      <svg slot="enter" viewBox="0 0 16 16"><path d="M2.9 6.6c-.4 0-.7-.3-.7-.7v-3c0-.4.3-.7.7-.7h3c.4 0 .7.3.7.7s-.2.7-.6.7H3.6V6c0 .3-.3.6-.7.6zM13.1 6.6c-.4 0-.7-.3-.7-.7V3.6H10c-.4 0-.7-.3-.7-.7s.3-.7.7-.7h3c.4 0 .7.3.7.7v3c.1.4-.2.7-.6.7zM6 13.8H3c-.4 0-.7-.3-.7-.7v-3c0-.4.3-.7.7-.7.4 0 .7.3.7.7v2.4H6c.4 0 .7.3.7.7-.1.3-.4.6-.7.6zM13.1 13.8h-3c-.4 0-.7-.3-.7-.7 0-.4.3-.7.7-.7h2.4V10c0-.4.3-.7.7-.7.4 0 .7.3.7.7v3c-.1.5-.4.8-.8.8z"/></svg>
-      <svg slot="exit" viewBox="0 0 16 16"><path d="M2.9 6.6c-.4 0-.7-.3-.7-.7v-3c0-.4.3-.7.7-.7h3c.4 0 .7.3.7.7s-.2.7-.6.7H3.6V6c0 .3-.3.6-.7.6zM13.1 6.6c-.4 0-.7-.3-.7-.7V3.6H10c-.4 0-.7-.3-.7-.7s.3-.7.7-.7h3c.4 0 .7.3.7.7v3c.1.4-.2.7-.6.7zM6 13.8H3c-.4 0-.7-.3-.7-.7v-3c0-.4.3-.7.7-.7.4 0 .7.3.7.7v2.4H6c.4 0 .7.3.7.7-.1.3-.4.6-.7.6zM13.1 13.8h-3c-.4 0-.7-.3-.7-.7 0-.4.3-.7.7-.7h2.4V10c0-.4.3-.7.7-.7.4 0 .7.3.7.7v3c-.1.5-.4.8-.8.8z"/></svg>
+    <media-fullscreen-button class="control-button">
+      <svg slot="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/></svg>
+      <svg slot="exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v4H4M20 8h-4V4M16 20v-4h4M4 16h4v4"/></svg>
     </media-fullscreen-button>
   </media-control-bar>
   <media-captions-menu id="captions-menu" hidden></media-captions-menu>
