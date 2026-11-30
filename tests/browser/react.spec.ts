@@ -263,3 +263,32 @@ test("React props configure and clear the watermark", async ({ page }) => {
   await expect.poll(state).toEqual({ src: null, position: "top-right", offset: 3, shown: false });
   await expect(page.locator("chunkify-player")).not.toHaveAttribute("watermark-autohide");
 });
+
+test("React props configure the control-bar logo", async ({ page }) => {
+  const logo = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20"><rect width="80" height="20" fill="white"/></svg>`);
+  const render = (props: Record<string, unknown>) => page.evaluate((props) => window.reactFixture.render({
+    src: "/tests/fixtures/media/video.mp4",
+    controls: true,
+    muted: true,
+    style: { width: "640px", aspectRatio: "16 / 9" },
+    ...props,
+  }), props);
+  const state = () => page.locator("chunkify-player").evaluate((element: ChunkifyPlayer) => {
+    const brand = element.shadowRoot!.querySelector<HTMLAnchorElement>("[part=brand]")!;
+    return {
+      src: brand.querySelector("img")!.getAttribute("src"),
+      href: brand.getAttribute("href"),
+      label: brand.getAttribute("aria-label"),
+      shown: !brand.hidden,
+    };
+  });
+
+  await render({ brandSrc: logo, brandHref: "https://example.com/", brandLabel: "Example" });
+  await expect.poll(state).toEqual({
+    src: logo, href: "https://example.com/", label: "Example (opens in a new tab)", shown: true,
+  });
+
+  await render({});
+  await expect.poll(state).toEqual({ src: null, href: null, label: null, shown: false });
+});

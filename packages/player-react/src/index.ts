@@ -75,6 +75,8 @@ export type ChunkifyPlayerStyle = CSSProperties & {
   "--fullscreen-button"?: CSSProperties["display"] | undefined;
   "--airplay-button"?: CSSProperties["display"] | undefined;
   "--cast-button"?: CSSProperties["display"] | undefined;
+  "--chunkify-brand-height"?: CSSProperties["height"] | undefined;
+  "--chunkify-brand-max-width"?: CSSProperties["maxWidth"] | undefined;
 };
 type HostProps = Omit<
   HTMLAttributes<PlayerElement>,
@@ -116,6 +118,9 @@ export type ChunkifyPlayerProps = HostProps & MediaCallbacks & {
   watermarkPosition?: WatermarkPosition | null | undefined;
   watermarkOffset?: number | null | undefined;
   watermarkAutohide?: boolean | undefined;
+  brandSrc?: string | null | undefined;
+  brandHref?: string | null | undefined;
+  brandLabel?: string | null | undefined;
 };
 
 export function ChunkifyPlayer(props: ChunkifyPlayerProps): ReactElement | null {
