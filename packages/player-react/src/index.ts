@@ -20,6 +20,7 @@ import type {
   PlayerAspectRatio,
   PlayerAnalyticsCustom,
   PlayerCredentials,
+  WatermarkPosition,
 } from "@chunkify/player";
 
 const mediaEvents = {
@@ -111,6 +112,10 @@ export type ChunkifyPlayerProps = HostProps & MediaCallbacks & {
   analyticsEnvironment?: string | null | undefined;
   analyticsPersistViewerId?: boolean | undefined;
   analyticsCustom?: PlayerAnalyticsCustom | null | undefined;
+  watermarkSrc?: string | null | undefined;
+  watermarkPosition?: WatermarkPosition | null | undefined;
+  watermarkOffset?: number | null | undefined;
+  watermarkAutohide?: boolean | undefined;
 };
 
 export function ChunkifyPlayer(props: ChunkifyPlayerProps): ReactElement | null {
@@ -171,6 +176,7 @@ export function ChunkifyPlayer(props: ChunkifyPlayerProps): ReactElement | null 
     capRenditionToPlayerSize: props.capRenditionToPlayerSize ?? true,
     analytics: props.analytics ?? false,
     analyticsPersistViewerId: props.analyticsPersistViewerId ?? true,
+    watermarkAutohide: props.watermarkAutohide ?? false,
   };
   for (const name of callbackNames) delete elementProps[name];
   return createElement("chunkify-player", elementProps);

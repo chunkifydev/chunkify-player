@@ -67,6 +67,10 @@ JavaScript properties are:
 | `playsinline` | `playsInline` | Standard boolean inline playback setting. |
 | `controls` | `controls` | Shows the themed controls. |
 | `autoseektolive` | `autoSeekToLive` | Opts into seeking to the live edge. |
+| `watermark-src` | `watermarkSrc` | Logo image URL. See [Watermark](#watermark). |
+| `watermark-position` | `watermarkPosition` | `top-left`, `top-right`, `bottom-left` or `bottom-right`. Defaults to `top-right`. |
+| `watermark-offset` | `watermarkOffset` | Distance from the corner, from 0 to 20% of the player's smaller side. Defaults to `3`. |
+| `watermark-autohide` | `watermarkAutohide` | Hides the logo with the controls. By default it stays visible. |
 
 Boolean attributes follow HTML rules, so `controls="false"` still enables
 controls. String properties accept `null` or `undefined` to remove their
@@ -260,13 +264,51 @@ Ordinary CSS can override the preset or set another ratio:
 }
 ```
 
-The component exposes `theme` and `media` CSS parts. Other Media Chrome
+The component exposes `theme`, `media` and `watermark` CSS parts. Other Media Chrome
 variables can depend on the selected theme and are not part of Chunkify's
 stable interface.
 
 Applications can register a custom Media Chrome template with
 `registerPlayerTheme(name, template)`. The template must provide a `media` slot
 for the active video element. Unknown theme names fall back to `default`.
+
+### Watermark
+
+Show your logo in a corner of the player:
+
+```html
+<chunkify-player
+  src="/master.m3u8"
+  watermark-src="https://media.example.com/branding/logo.svg"
+  watermark-position="bottom-right"
+  watermark-offset="4"
+  controls
+></chunkify-player>
+```
+
+The logo's height is 10% of the player's smaller side, between 24px and 160px,
+so square logos and wide wordmarks read at the same scale in landscape and
+portrait players. Its width is capped at 30% of that side; a wider logo is
+scaled down to fit. `watermark-offset` sets the distance from the corner as a
+percentage of that side, from 0 to 20. While the controls are shown, the logo
+moves clear of them, and it returns to its corner when they hide. Add
+`watermark-autohide` to fade the logo out with the controls instead; it then
+stays clear of them. The logo stays visible in fullscreen, except on iPhone,
+where Safari plays fullscreen video in its native player.
+
+Use an SVG, or a PNG at least twice the largest size it is shown at, because
+the logo scales up in fullscreen. Only `https:` and `data:image/` URLs are
+shown. Any other value, or an image that fails to load, shows no logo. An
+unknown position uses `top-right`, and an offset outside 0 to 20 is clamped.
+
+The logo loads as a plain image, so its host does not need CORS headers. If
+your site sets a Content Security Policy, its `img-src` directive must allow
+the logo's host. The logo never receives clicks, so it does not block the
+player. Style it further through the `watermark` part, for example
+`chunkify-player::part(watermark) { opacity: 0.8; }`.
+
+The watermark is for branding, not content protection: anyone can remove it in
+the browser.
 
 ## React
 
@@ -298,8 +340,8 @@ function Video({ src }: { src: string }) {
 ```
 
 Web Component attributes use React-style names such as `crossOrigin`,
-`aspectRatio`, `primaryColor`, `autoPlay`, `playsInline`, `autoSeekToLive`, and
-the [analytics](#playback-analytics) props such as `analyticsVideoId`.
+`aspectRatio`, `primaryColor`, `autoPlay`, `playsInline`, `autoSeekToLive`,
+`watermarkSrc`, `watermarkPosition`, `watermarkOffset`, `watermarkAutohide`, and the [analytics](#playback-analytics) props such as `analyticsVideoId`.
 Standard host props, `<track>` children, and the documented CSS variables are
 also typed. The ref exposes the Web Component and its current `media` element.
 
@@ -418,6 +460,7 @@ npm run serve
 
 - `http://127.0.0.1:4173/examples/basic/`
 - `http://127.0.0.1:4173/examples/theming/`
+- `http://127.0.0.1:4173/examples/watermark/`
 - `http://127.0.0.1:4173/examples/react/`
 - `http://127.0.0.1:4173/examples/analytics/`
 

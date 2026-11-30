@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chunkify Player watermark</title>
+    <style>
+      body { max-width: 64rem; margin: 2rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }
+      form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 1rem 0; }
+      label { display: grid; gap: .25rem; font-size: .875rem; }
+      .players { display: flex; flex-wrap: wrap; gap: 1rem; align-items: start; }
+      #landscape { flex: 1 1 32rem; aspect-ratio: 16 / 9; }
+      #portrait { flex: 0 0 14rem; aspect-ratio: 9 / 16; }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@chunkify/player": "../../packages/player/dist/index.js",
+          "@chunkify/player-analytics/player": "../../packages/analytics/dist/player.js",
+          "@chunkify/player-analytics/chunkify": "../../packages/analytics/dist/chunkify.js",
+          "hls-video-element": "../../node_modules/hls-video-element/dist/hls-video-element.js",
+          "custom-media-element": "../../node_modules/custom-media-element/dist/custom-media-element.js",
+          "media-tracks": "../../node_modules/media-tracks/dist/index.js",
+          "hls.js/": "../../node_modules/hls.js/",
+          "media-chrome": "../../node_modules/media-chrome/dist/index.js",
+          "media-chrome/": "../../node_modules/media-chrome/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Watermark</h1>
+    <p>A logo in a corner of the player. It stays clear of the controls while they are shown.</p>
+    <form>
+      <label>Position
+        <select name="position">
+          <option>top-left</option>
+          <option selected>top-right</option>
+          <option>bottom-left</option>
+          <option>bottom-right</option>
+        </select>
+      </label>
+      <label>Offset
+        <input name="offset" type="number" min="0" max="20" step="0.5" value="3" />
+      </label>
+      <label><span>Hide with controls</span>
+        <input name="autohide" type="checkbox" />
+      </label>
+      <label>Theme
+        <select name="theme">
+          <option selected>default</option>
+          <option>classic</option>
+        </select>
+      </label>
+    </form>
+    <div class="players">
+      <chunkify-player id="landscape"
+        src="../../tests/fixtures/media/quality/master.m3u8"
+        poster="../../tests/fixtures/media/poster.jpg"
+        controls muted playsinline>
+        <track kind="captions" srclang="en" label="English (sample)"
+          src="../../tests/fixtures/media/captions-en.vtt" />
+      </chunkify-player>
+      <chunkify-player id="portrait"
+        src="../../tests/fixtures/media/quality/master.m3u8"
+        poster="../../tests/fixtures/media/poster.jpg"
+        controls muted playsinline></chunkify-player>
+    </div>
+    <script type="module">
+      import "@chunkify/player";
+      // A sample logo. Use an https URL to your own logo in production.
+      const logo = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 32">
+        <rect width="32" height="32" rx="8" fill="white"/>
+        <path d="M11 8h11v4h-6.5v3H21v4h-5.5v5H11z" fill="#111"/>
+        <text x="40" y="23" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="white">Brand</text>
+      </svg>`);
+      const players = document.querySelectorAll("chunkify-player");
+      const form = document.querySelector("form");
+      const sync = () => {
+        for (const player of players) {
+          player.watermarkSrc = logo;
+          player.watermarkPosition = form.position.value;
+          player.watermarkOffset = Number(form.offset.value);
+          player.watermarkAutohide = form.autohide.checked;
+          player.theme = form.theme.value;
+        }
+      };
+      form.addEventListener("input", sync);
+      form.addEventListener("change", sync);
+      sync();
+    </script>
+  </body>
+</html>
