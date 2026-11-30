@@ -30,7 +30,7 @@
   </head>
   <body>
     <h1>Watermark</h1>
-    <p>A logo in a corner of the player. It stays clear of the controls while they are shown.</p>
+    <p>A logo in a corner of the player, which stays clear of the controls while they are shown, and a logo in the control bar that links to your site.</p>
     <form>
       <label>Position
         <select name="position">
@@ -45,6 +45,9 @@
       </label>
       <label><span>Hide with controls</span>
         <input name="autohide" type="checkbox" />
+      </label>
+      <label><span>Logo in control bar</span>
+        <input name="brand" type="checkbox" checked />
       </label>
       <label>Theme
         <select name="theme">
@@ -74,6 +77,12 @@
         <path d="M11 8h11v4h-6.5v3H21v4h-5.5v5H11z" fill="#111"/>
         <text x="40" y="23" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="white">Brand</text>
       </svg>`);
+      // A sample control-bar logo, as a wordmark in the controls' color.
+      const brandLogo = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 24">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="none" stroke="white" stroke-width="2"/>
+        <path d="M8 6h9v3h-5.5v2.5H16v3h-4.5V18H8z" fill="white"/>
+        <text x="30" y="18" font-family="system-ui, sans-serif" font-size="17" font-weight="700" fill="white">Brand</text>
+      </svg>`);
       const players = document.querySelectorAll("chunkify-player");
       const form = document.querySelector("form");
       const sync = () => {
@@ -82,6 +91,9 @@
           player.watermarkPosition = form.position.value;
           player.watermarkOffset = Number(form.offset.value);
           player.watermarkAutohide = form.autohide.checked;
+          player.brandSrc = form.brand.checked ? brandLogo : null;
+          player.brandHref = "https://example.com";
+          player.brandLabel = "Brand";
           player.theme = form.theme.value;
         }
       };

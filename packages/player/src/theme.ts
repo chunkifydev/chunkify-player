@@ -45,6 +45,20 @@ export function createPlayerTheme(name: string, noAutoSeekToLive = true) {
   watermarkSlot.name = "watermark";
   watermarkSlot.setAttribute("noautohide", "");
   controller?.prepend(watermarkSlot);
+  // The control-bar logo goes last in the first control bar, after the fullscreen button.
+  // Narrow players drop it first, so the row keeps its main controls.
+  const controlBar = controller?.querySelector("media-control-bar");
+  if (controlBar) {
+    const brandSlot = template.content.ownerDocument.createElement("slot");
+    brandSlot.name = "brand";
+    brandSlot.className = "chunkify-brand";
+    controlBar.append(brandSlot);
+    if (/(^|\s)xs:/.test(controller!.getAttribute("breakpoints") ?? "")) {
+      const style = template.content.ownerDocument.createElement("style");
+      style.textContent = `media-controller:not([breakpointxs]) slot.chunkify-brand { display: none; }`;
+      template.content.prepend(style);
+    }
+  }
   theme.template = template;
   theme.setAttribute("part", "theme");
   return theme;
