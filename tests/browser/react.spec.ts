@@ -232,3 +232,34 @@ test("React analytics props start built-in tracking", async ({ page }) => {
   // The final events are sent together and can arrive in either order.
   await expect.poll(() => bodies.some((body) => body.event_name === "chunkify.video.view_ended")).toBe(true);
 });
+
+test("React props configure and clear the watermark", async ({ page }) => {
+  const logo = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="white"/></svg>`);
+  const render = (props: Record<string, unknown>) => page.evaluate((props) => window.reactFixture.render({
+    src: "/tests/fixtures/media/video.mp4",
+    controls: true,
+    muted: true,
+    ...props,
+  }), props);
+  const state = () => page.locator("chunkify-player").evaluate((element: ChunkifyPlayer) => {
+    const image = element.shadowRoot!.querySelector<HTMLImageElement>("[part=watermark]")!;
+    return {
+      src: image.getAttribute("src"),
+      position: element.watermarkPosition,
+      offset: element.watermarkOffset,
+      shown: !element.shadowRoot!.querySelector<HTMLElement>(".watermark-layer")!.hidden,
+    };
+  });
+
+  await render({ watermarkSrc: logo, watermarkPosition: "bottom-left", watermarkOffset: 6, watermarkAutohide: true });
+  await expect.poll(state).toEqual({ src: logo, position: "bottom-left", offset: 6, shown: true });
+  await expect(page.locator("chunkify-player")).toHaveAttribute("watermark-autohide", "");
+
+  await render({ watermarkSrc: logo, watermarkPosition: "top-left", watermarkOffset: 40 });
+  await expect.poll(state).toEqual({ src: logo, position: "top-left", offset: 20, shown: true });
+
+  await render({});
+  await expect.poll(state).toEqual({ src: null, position: "top-right", offset: 3, shown: false });
+  await expect(page.locator("chunkify-player")).not.toHaveAttribute("watermark-autohide");
+});
