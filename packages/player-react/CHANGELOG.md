@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.1](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.6.0...player-react-v1.6.1) (2026-12-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chunkify/player bumped from 1.7.0 to 1.7.1
+
 ## [1.6.0](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.5.0...player-react-v1.6.0) (2026-12-01)
 
 

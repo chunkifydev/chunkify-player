@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.1](https://github.com/chunkifydev/chunkify-player/compare/player-v1.7.0...player-v1.7.1) (2026-12-01)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chunkify/player-analytics bumped from 0.13.0 to 0.14.0
+
 ## [1.7.0](https://github.com/chunkifydev/chunkify-player/compare/player-v1.6.0...player-v1.7.0) (2026-12-01)
 
 
