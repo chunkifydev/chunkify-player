@@ -557,17 +557,29 @@ change the core playback event type.
 | `screen_width_px`, `screen_height_px` | Browser-reported screen dimensions in CSS pixels. |
 | `viewport_width_px`, `viewport_height_px` | `window.innerWidth` and `window.innerHeight`, in CSS pixels. |
 | `pixel_ratio` | `window.devicePixelRatio`. |
-| `page_origin`, `page_path` | Current document HTTP(S) origin and pathname, without credentials, query parameters, or fragments. Each field is null if unavailable or longer than 2048 characters. |
+| `page_origin`, `page_path` | HTTP(S) origin and pathname of the page the viewer sees, without credentials, query parameters, or fragments. In an iframe, such as an embed, this is the top-level page (see below). Each field is null if unavailable or longer than 2048 characters. |
 
 Stable fields are collected at the first browser send and cached for that adapter
 instance. Page origin/path, screen/viewport dimensions, pixel ratio, and timezone offset are sampled on
 every send. Create a new adapter to refresh cached language, timezone, or browser identity.
 Each event includes its context so delivery does not depend on an earlier metadata request.
 Page context follows single-page navigation on subsequent events; retries keep the
-original serialized context. In an iframe, it describes the iframe document, not
-the parent page. Referrer and campaign parameters are not collected. Paths can
-still contain application-defined identifiers; disable browser context if those
-paths should not be collected.
+original serialized context.
+
+In an iframe, such as an embed on a blog or in Notion, page context describes the
+top-level page the viewer sees, not the iframe's own document:
+
+- A top-level page with the iframe's origin is read directly, path included.
+- On another site, only its origin is reported and `page_path` is null. Chromium
+  and Safari give the outermost ancestor's origin, even through an embed
+  service's iframe. Firefox gives no ancestors, so the origin comes from the
+  referrer, which names the direct parent page when the iframe first loaded.
+- `page_origin` is null when the browser reveals neither, for example when the
+  embedding page sends no referrer.
+
+The referrer is read only for that origin; its path and campaign parameters are
+not collected. Paths can still contain application-defined identifiers; disable
+browser context if those paths should not be collected.
 
 Browser recognition covers Chrome/Chromium, Edge, Firefox, Safari, Opera, and Samsung
 Internet, including their recognized iOS/Android variants. OS recognition covers Windows,
@@ -600,8 +612,8 @@ and [device classification](https://github.com/PostHog/posthog-js/blob/main/pack
 | `$device`, `$device_type` | Broad device family and category. Initial recognition focuses on desktop, phone, and tablet playback. |
 | `$browser_language`, `$browser_language_prefix`, `$timezone`, `$timezone_offset` | Included with explicit names and offset units. |
 | `$screen_width`, `$screen_height`, `$viewport_width`, `$viewport_height` | Included; Chunkify also reports pixel ratio. |
-| `$current_url`, `$host`, `$pathname` | `page_origin` and `page_path` identify the current page, excluding credentials, query parameters, and fragments. |
-| Referrer and campaign properties | Not collected. |
+| `$current_url`, `$host`, `$pathname` | `page_origin` and `page_path` identify the page the viewer sees, including the embedding site for an iframe, excluding credentials, query parameters, and fragments. |
+| Referrer and campaign properties | Not collected, except the referrer's origin in a cross-site iframe when the browser gives no ancestor origins. |
 | `$webview_app`, `$webview_app_version`, precise hardware model | Deferred; specialized in-app parsing and high-entropy hardware queries are outside this initial schema. |
 | SDK name/version, event ID/time, session identity | Existing Chunkify fields cover SDK and event identity. The core event's `viewer_id` identifies the browser; the adapter creates no additional session, cookie, or device identity. |
 

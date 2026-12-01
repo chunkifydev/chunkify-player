@@ -62,6 +62,48 @@ test("Chunkify requires a valid configuration and retains HTTP endpoint restrict
   assert.throws(() => createChunkifyAdapter("https://example.com/v1/events?key=secret", { ingestKey: "key" }), TypeError);
 });
 
+test("in an iframe, page context reports the top-level page, or only its origin across sites", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    requests.push(JSON.parse(options.body).browser_context);
+    return new Response("{}", { status: 201 });
+  });
+  let blockedReads = 0;
+  const crossOrigin = { get location() { blockedReads++; throw new Error("SecurityError"); } };
+  const frame = ({ top = crossOrigin, ancestors, referrer = "" } = {}) => {
+    const browserWindow = {
+      location: { href: "https://embed.chunkify.dev/embed/asset-1?token=private", ancestorOrigins: ancestors },
+      document: { referrer },
+      top,
+    };
+    browserWindow.self = browserWindow;
+    return browserWindow;
+  };
+  const cases = [
+    // A same-origin top page is readable, path included, without its query.
+    [frame({ top: { location: { href: "https://embed.chunkify.dev/watch/asset-1?ref=private" } } }),
+      ["https://embed.chunkify.dev", "/watch/asset-1"]],
+    // Chromium and Safari: the outermost ancestor, even through an embed service's iframe.
+    [frame({ ancestors: ["https://cdn.iframe.ly", "https://www.notion.so"], referrer: "https://cdn.iframe.ly/x" }),
+      ["https://www.notion.so", null]],
+    // Firefox: the referrer's origin, never its path.
+    [frame({ referrer: "https://blog.example.com/2026/my-post?utm=private" }), ["https://blog.example.com", null]],
+    // A referrer from the frame's own origin comes from navigation inside the frame.
+    [frame({ referrer: "https://embed.chunkify.dev/embed/other" }), ["null", null]],
+    [frame({ ancestors: ["null"], referrer: "" }), ["null", null]],
+    [frame(), ["null", null]],
+  ];
+  for (const [browserWindow, [origin, path]] of cases) {
+    Object.defineProperty(globalThis, "window", { configurable: true, value: browserWindow });
+    await createChunkifyAdapter("/v1/events", { ingestKey: "public-key" }).send({ event_name: "chunkify.video.view_started" });
+    assert.deepEqual([requests.at(-1).page_origin, requests.at(-1).page_path], [origin === "null" ? null : origin, path]);
+  }
+  delete globalThis.window;
+  assert.ok(!JSON.stringify(requests).includes("private"));
+  // Ancestors on another site skip the cross-origin read; only the cases without them try it.
+  assert.equal(blockedReads, 4);
+});
+
 test("page context strips URL credentials, query and fragment, and handles unavailable locations", async (t) => {
   const requests = [];
   const browserWindow = { location: { href: "https://username:secret@example.com:8443/watch/episode?token=private#secret" } };

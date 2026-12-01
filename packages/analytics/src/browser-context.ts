@@ -102,15 +102,41 @@ type StableContext = Omit<BrowserContext, "screen_width_px" | "screen_height_px"
   "viewport_width_px" | "viewport_height_px" | "pixel_ratio" | "timezone_offset_minutes" |
   "page_origin" | "page_path">;
 
+function httpUrl(href: unknown): URL | null {
+  if (typeof href !== "string" || !href) return null;
+  const url = read(() => new URL(href));
+  return url && (url.protocol === "http:" || url.protocol === "https:") ? url : null;
+}
+
+function bounded(value: string): string | null {
+  return value.length <= 2048 ? value : null;
+}
+
+/**
+ * The page the viewer sees. In an iframe, such as an embed, that is the top-level page, not the frame's
+ * own document. A same-origin top page is read directly, path included. A cross-origin one reports only
+ * its origin: the outermost ancestor origin (Chromium and Safari), else the referrer, which names the
+ * parent page at the frame's first load. A referrer from the frame's own origin comes from navigation
+ * inside the frame, so it is ignored.
+ */
 function pageContext(browserWindow: Window & typeof globalThis): Pick<BrowserContext, "page_origin" | "page_path"> {
-  const url = read(() => new URL(browserWindow.location.href));
-  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) {
-    return { page_origin: null, page_path: null };
+  const page = (url: URL | null) => ({
+    page_origin: url && bounded(url.origin), page_path: url && bounded(url.pathname),
+  });
+  const own = httpUrl(read(() => browserWindow.location.href));
+  const framed = read(() => browserWindow.top != null && browserWindow.top !== browserWindow.self) === true;
+  if (!framed) return page(own);
+  const ancestors = read(() => browserWindow.location.ancestorOrigins);
+  const outermost = ancestors && ancestors.length > 0 ? httpUrl(read(() => ancestors[ancestors.length - 1])) : null;
+  // Only a top page with the frame's origin is readable. Skip the attempt when the ancestors show another
+  // origin: it throws, and Safari logs each blocked access.
+  if (!outermost || outermost.origin === own?.origin) {
+    const top = httpUrl(read(() => browserWindow.top!.location.href));
+    if (top) return page(top);
   }
-  return {
-    page_origin: url.origin.length <= 2048 ? url.origin : null,
-    page_path: url.pathname.length <= 2048 ? url.pathname : null,
-  };
+  const referrer = httpUrl(read(() => browserWindow.document.referrer));
+  const parent = outermost ?? (referrer && referrer.origin !== own?.origin ? referrer : null);
+  return { page_origin: parent ? bounded(parent.origin) : null, page_path: null };
 }
 
 /** Each adapter caches stable context on its first browser send, without browser listeners or storage. */
