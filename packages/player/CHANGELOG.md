@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0](https://github.com/chunkifydev/chunkify-player/compare/player-v1.5.1...player-v1.6.0) (2026-11-30)
+
+
+### Features
+
+* **player:** add a control-bar logo ([#61](https://github.com/chunkifydev/chunkify-player/issues/61)) ([b3c6142](https://github.com/chunkifydev/chunkify-player/commit/b3c61429f820bf9e002e886aab2f7ab763c83a8e))
+* **player:** add a logo watermark ([#60](https://github.com/chunkifydev/chunkify-player/issues/60)) ([e4448d0](https://github.com/chunkifydev/chunkify-player/commit/e4448d08ad9c948c90952fb9dd1f1f254defda95))
+* **player:** redesign the default theme with flat bottom controls ([#58](https://github.com/chunkifydev/chunkify-player/issues/58)) ([3d2077b](https://github.com/chunkifydev/chunkify-player/commit/3d2077ba6cf675e2e37be227398efe3ed4103f42))
+
 ## [1.5.1](https://github.com/chunkifydev/chunkify-player/compare/player-v1.5.0...player-v1.5.1) (2026-11-24)
 
 
