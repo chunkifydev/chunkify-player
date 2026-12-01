@@ -68,7 +68,8 @@ test("in an iframe, page context reports the top-level page, or only its origin 
     requests.push(JSON.parse(options.body).browser_context);
     return new Response("{}", { status: 201 });
   });
-  const crossOrigin = { get location() { throw new Error("SecurityError"); } };
+  let blockedReads = 0;
+  const crossOrigin = { get location() { blockedReads++; throw new Error("SecurityError"); } };
   const frame = ({ top = crossOrigin, ancestors, referrer = "" } = {}) => {
     const browserWindow = {
       location: { href: "https://embed.chunkify.dev/embed/asset-1?token=private", ancestorOrigins: ancestors },
@@ -99,6 +100,8 @@ test("in an iframe, page context reports the top-level page, or only its origin 
   }
   delete globalThis.window;
   assert.ok(!JSON.stringify(requests).includes("private"));
+  // Ancestors on another site skip the cross-origin read; only the cases without them try it.
+  assert.equal(blockedReads, 4);
 });
 
 test("page context strips URL credentials, query and fragment, and handles unavailable locations", async (t) => {

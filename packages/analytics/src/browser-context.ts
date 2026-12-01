@@ -126,11 +126,14 @@ function pageContext(browserWindow: Window & typeof globalThis): Pick<BrowserCon
   const own = httpUrl(read(() => browserWindow.location.href));
   const framed = read(() => browserWindow.top != null && browserWindow.top !== browserWindow.self) === true;
   if (!framed) return page(own);
-  // Reading a cross-origin page's location throws, so this is null unless the top page has the frame's origin.
-  const top = httpUrl(read(() => browserWindow.top!.location.href));
-  if (top) return page(top);
   const ancestors = read(() => browserWindow.location.ancestorOrigins);
   const outermost = ancestors && ancestors.length > 0 ? httpUrl(read(() => ancestors[ancestors.length - 1])) : null;
+  // Only a top page with the frame's origin is readable. Skip the attempt when the ancestors show another
+  // origin: it throws, and Safari logs each blocked access.
+  if (!outermost || outermost.origin === own?.origin) {
+    const top = httpUrl(read(() => browserWindow.top!.location.href));
+    if (top) return page(top);
+  }
   const referrer = httpUrl(read(() => browserWindow.document.referrer));
   const parent = outermost ?? (referrer && referrer.origin !== own?.origin ? referrer : null);
   return { page_origin: parent ? bounded(parent.origin) : null, page_path: null };
