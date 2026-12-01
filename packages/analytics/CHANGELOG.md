@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/chunkifydev/chunkify-player/compare/analytics-v0.13.0...analytics-v0.14.0) (2026-12-01)
+
+
+### Features
+
+* **analytics:** report the embedding page as page context in iframes ([#62](https://github.com/chunkifydev/chunkify-player/issues/62)) ([8b98235](https://github.com/chunkifydev/chunkify-player/commit/8b9823500d087837387a806d8042771078879d43))
+
 ## [0.13.0](https://github.com/chunkifydev/chunkify-player/compare/analytics-v0.12.0...analytics-v0.13.0) (2026-11-24)
 
 
