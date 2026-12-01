@@ -248,19 +248,23 @@ test("React props configure and clear the watermark", async ({ page }) => {
       src: image.getAttribute("src"),
       position: element.watermarkPosition,
       offset: element.watermarkOffset,
+      opacity: element.watermarkOpacity,
       shown: !element.shadowRoot!.querySelector<HTMLElement>(".watermark-layer")!.hidden,
     };
   });
 
-  await render({ watermarkSrc: logo, watermarkPosition: "bottom-left", watermarkOffset: 6, watermarkAutohide: true });
-  await expect.poll(state).toEqual({ src: logo, position: "bottom-left", offset: 6, shown: true });
+  await render({ watermarkSrc: logo, watermarkPosition: "bottom-left", watermarkOffset: 6,
+    watermarkOpacity: 0.7, watermarkAutohide: true });
+  await expect.poll(state).toEqual({ src: logo, position: "bottom-left", offset: 6, opacity: 0.7, shown: true });
   await expect(page.locator("chunkify-player")).toHaveAttribute("watermark-autohide", "");
 
-  await render({ watermarkSrc: logo, watermarkPosition: "top-left", watermarkOffset: 40 });
-  await expect.poll(state).toEqual({ src: logo, position: "top-left", offset: 20, shown: true });
+  await render({ watermarkSrc: logo, watermarkPosition: "top-left", watermarkOffset: 40,
+    watermarkOpacity: 2 });
+  await expect.poll(state).toEqual({ src: logo, position: "top-left", offset: 20, opacity: 1, shown: true });
 
   await render({});
-  await expect.poll(state).toEqual({ src: null, position: "top-right", offset: 3, shown: false });
+  await expect.poll(state).toEqual({ src: null, position: "top-right", offset: 3, opacity: 1, shown: false });
+  await expect(page.locator("chunkify-player")).not.toHaveAttribute("watermark-opacity");
   await expect(page.locator("chunkify-player")).not.toHaveAttribute("watermark-autohide");
 });
 

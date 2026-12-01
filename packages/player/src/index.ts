@@ -21,7 +21,9 @@ const watermarkPositions: readonly WatermarkPosition[] = ["top-left", "top-right
 const defaultWatermarkPosition: WatermarkPosition = "top-right";
 const defaultWatermarkOffset = 3;
 const maxWatermarkOffset = 20;
-const watermarkAttributes = ["watermark-src", "watermark-position", "watermark-offset", "watermark-autohide"] as const;
+const defaultWatermarkOpacity = 1;
+const watermarkAttributes = ["watermark-src", "watermark-position", "watermark-offset", "watermark-opacity",
+  "watermark-autohide"] as const;
 type WatermarkAttribute = typeof watermarkAttributes[number];
 const brandAttributes = ["brand-src", "brand-href", "brand-label"] as const;
 type BrandAttribute = typeof brandAttributes[number];
@@ -287,6 +289,7 @@ export class ChunkifyPlayer extends HTMLElement {
           pointer-events: none;
           user-select: none;
           -webkit-user-drag: none;
+          opacity: var(--chunkify-watermark-opacity, 1);
           transition: translate 0.25s ease;
         }
         .watermark[data-position="top-left"] {
@@ -478,6 +481,16 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#setStringAttribute("watermark-offset", value == null ? value : String(value));
   }
 
+  /** The logo's opacity, from 0 to 1. Defaults to 1. */
+  get watermarkOpacity(): number {
+    const value = this.getAttribute("watermark-opacity")?.trim();
+    const opacity = value ? Number(value) : Number.NaN;
+    return Number.isFinite(opacity) ? Math.min(Math.max(opacity, 0), 1) : defaultWatermarkOpacity;
+  }
+  set watermarkOpacity(value: number | null | undefined) {
+    this.#setStringAttribute("watermark-opacity", value == null ? value : String(value));
+  }
+
   /** Hide the logo with the controls. By default it stays visible. */
   get watermarkAutohide(): boolean { return this.hasAttribute("watermark-autohide"); }
   set watermarkAutohide(value: boolean) { this.toggleAttribute("watermark-autohide", value); }
@@ -568,7 +581,7 @@ export class ChunkifyPlayer extends HTMLElement {
       "secondaryColor", "accentColor", "capRenditionToPlayerSize", "analytics", "analyticsIngestKey",
       "analyticsVideoId", "analyticsEndpoint", "analyticsVideoTitle", "analyticsUserId", "analyticsEnvironment",
       "analyticsPersistViewerId", "analyticsCustom", "watermarkSrc", "watermarkPosition", "watermarkOffset",
-      "watermarkAutohide", "brandSrc", "brandHref", "brandLabel",
+      "watermarkOpacity", "watermarkAutohide", "brandSrc", "brandHref", "brandLabel",
     ]) {
       if (!Object.prototype.hasOwnProperty.call(this, name)) continue;
       const value: unknown = Reflect.get(this, name);
@@ -634,6 +647,7 @@ export class ChunkifyPlayer extends HTMLElement {
     // Media Chrome fades slotted chrome with the controls unless it is marked noautohide.
     this.#watermarkLayer.toggleAttribute("noautohide", !this.watermarkAutohide);
     this.#watermarkLayer.style.setProperty("--chunkify-watermark-offset", `${this.watermarkOffset}cqmin`);
+    this.#watermarkLayer.style.setProperty("--chunkify-watermark-opacity", String(this.watermarkOpacity));
     if (!source) {
       this.#watermark.removeAttribute("src");
       this.#watermarkLayer.hidden = true;
