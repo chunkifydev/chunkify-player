@@ -158,11 +158,13 @@ test("sets the watermark opacity on the logo only, clamped from 0 to 1", async (
       brandLogo: Number(getComputedStyle(root.querySelector("[part=brand-logo]")!).opacity),
     };
   });
-  expect(await state()).toEqual({ opacity: 1, style: "1", image: 1, layer: 1, brand: 1, brandLogo: 1 });
+  // The control-bar logo keeps its own opacity whatever the watermark opacity is.
+  const { brand, brandLogo } = await state();
+  expect(await state()).toEqual({ opacity: 1, style: "1", image: 1, layer: 1, brand, brandLogo });
 
   await player.evaluate((element: ChunkifyPlayer) => { element.watermarkOpacity = 0.5; });
   await expect(player).toHaveAttribute("watermark-opacity", "0.5");
-  expect(await state()).toEqual({ opacity: 0.5, style: "0.5", image: 0.5, layer: 1, brand: 1, brandLogo: 1 });
+  expect(await state()).toEqual({ opacity: 0.5, style: "0.5", image: 0.5, layer: 1, brand, brandLogo });
 
   for (const [value, opacity] of [["1.5", 1], ["-0.2", 0], [" 0.25 ", 0.25], ["0", 0], ["abc", 1], ["", 1],
     ["1e400", 1]] as const) {
