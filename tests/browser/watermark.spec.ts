@@ -144,6 +144,44 @@ test("places the watermark in a whitelisted corner with a clamped offset", async
   }
 });
 
+test("sets the watermark opacity on the logo only, clamped from 0 to 1", async ({ page }) => {
+  const player = await render(page, `controls watermark-src="${logo}" brand-src="${logo}"`);
+  await expect.poll(() => watermarkState(player)).toMatchObject({ shown: true });
+  const state = () => player.evaluate((element: ChunkifyPlayer) => {
+    const root = element.shadowRoot!;
+    return {
+      opacity: element.watermarkOpacity,
+      style: root.querySelector<HTMLElement>(".watermark-layer")!.style.getPropertyValue("--chunkify-watermark-opacity"),
+      image: Number(getComputedStyle(root.querySelector("[part=watermark]")!).opacity),
+      layer: Number(getComputedStyle(root.querySelector(".watermark-layer")!).opacity),
+      brand: Number(getComputedStyle(root.querySelector(".brand")!).opacity),
+      brandLogo: Number(getComputedStyle(root.querySelector("[part=brand-logo]")!).opacity),
+    };
+  });
+  expect(await state()).toEqual({ opacity: 1, style: "1", image: 1, layer: 1, brand: 1, brandLogo: 1 });
+
+  await player.evaluate((element: ChunkifyPlayer) => { element.watermarkOpacity = 0.5; });
+  await expect(player).toHaveAttribute("watermark-opacity", "0.5");
+  expect(await state()).toEqual({ opacity: 0.5, style: "0.5", image: 0.5, layer: 1, brand: 1, brandLogo: 1 });
+
+  for (const [value, opacity] of [["1.5", 1], ["-0.2", 0], [" 0.25 ", 0.25], ["0", 0], ["abc", 1], ["", 1],
+    ["1e400", 1]] as const) {
+    await player.evaluate((element: ChunkifyPlayer, value) => {
+      element.setAttribute("watermark-opacity", value);
+    }, value);
+    expect(await state()).toMatchObject({ opacity, style: String(opacity), image: opacity });
+  }
+
+  // Opacity does not move the logo or change its size.
+  await player.evaluate((element: ChunkifyPlayer) => { element.watermarkOpacity = 0.4; });
+  await settle(player);
+  expect(await watermarkState(player)).toMatchObject({ top: 11, right: 11, width: 36, height: 36 });
+
+  await player.evaluate((element: ChunkifyPlayer) => { element.watermarkOpacity = null; });
+  await expect(player).not.toHaveAttribute("watermark-opacity");
+  expect(await state()).toMatchObject({ opacity: 1, image: 1 });
+});
+
 test("sizes the watermark against the player's smaller side", async ({ page }) => {
   const player = await render(page, `watermark-src="${logo}"`);
   await expect.poll(() => watermarkState(player)).toMatchObject({ shown: true });
@@ -249,6 +287,35 @@ test("hides the watermark with the controls when autohide is set", async ({ page
   await expect.poll(() => watermarkState(player)).toMatchObject({ controlsVisible: false });
   await page.waitForTimeout(1200);
   expect(await opacity()).toBe(1);
+});
+
+test("still hides a semi-transparent watermark with the controls when autohide is set", async ({ page }) => {
+  const player = await render(page, `controls watermark-src="${logo}" watermark-position="bottom-right"
+    watermark-opacity="0.6" watermark-autohide`);
+  await expect.poll(() => watermarkState(player)).toMatchObject({ controlsVisible: true });
+  await settle(player);
+  const { bottom } = await watermarkState(player);
+  expect(bottom).toBeGreaterThan(11);
+  const opacity = () => player.evaluate((element: ChunkifyPlayer) => ({
+    layer: Number(getComputedStyle(element.shadowRoot!.querySelector(".watermark-layer")!).opacity),
+    image: Number(getComputedStyle(element.shadowRoot!.querySelector("[part=watermark]")!).opacity),
+  }));
+  expect(await opacity()).toEqual({ layer: 1, image: 0.6 });
+
+  await player.evaluate(async (element: ChunkifyPlayer) => {
+    element.media.loop = true;
+    await element.media.play();
+    const theme = element.shadowRoot!.querySelector<HTMLElement & { mediaController: HTMLElement }>("[part=theme]")!;
+    theme.mediaController.setAttribute("userinactive", "");
+  });
+  await expect.poll(opacity).toEqual({ layer: 0, image: 0.6 });
+  expect(await watermarkState(player)).toMatchObject({ bottom });
+
+  await player.evaluate((element: ChunkifyPlayer) => {
+    const theme = element.shadowRoot!.querySelector<HTMLElement & { mediaController: HTMLElement }>("[part=theme]")!;
+    theme.mediaController.removeAttribute("userinactive");
+  });
+  await expect.poll(opacity).toEqual({ layer: 1, image: 0.6 });
 });
 
 test("keeps the watermark when the theme changes and in fullscreen", async ({ page, browserName }) => {
