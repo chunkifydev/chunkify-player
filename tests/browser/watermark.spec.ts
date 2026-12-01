@@ -197,6 +197,38 @@ test("sizes the watermark against the player's smaller side", async ({ page }) =
   expect(await watermarkState(player)).toMatchObject({ height: 160 });
 });
 
+test("scales the watermark with watermark-size", async ({ page }) => {
+  // 640 x 360: the smaller side is 360px.
+  const player = await render(page, `watermark-src="${logo}" watermark-size="50"`);
+  await expect.poll(() => watermarkState(player)).toMatchObject({ shown: true, height: 18, width: 18 });
+  await player.evaluate((element: ChunkifyPlayer) => { element.watermarkSize = 200; });
+  expect(await watermarkState(player)).toMatchObject({ height: 72, width: 72 });
+  // The offset is unchanged by the size.
+  expect(await watermarkState(player)).toMatchObject({ top: 11, right: 11 });
+  // The 24px and 160px bounds scale with the size.
+  await player.evaluate((element: ChunkifyPlayer) => { element.style.cssText = "width: 200px; height: 120px"; });
+  expect(await watermarkState(player)).toMatchObject({ height: 48 });
+  await player.evaluate((element: ChunkifyPlayer) => {
+    element.style.cssText = "width: 3200px; height: 1800px";
+    element.watermarkSize = 50;
+  });
+  expect(await watermarkState(player)).toMatchObject({ height: 80 });
+  // Out-of-range and invalid values are clamped or use the default.
+  await player.evaluate((element: ChunkifyPlayer) => {
+    element.style.cssText = "width: 640px; aspect-ratio: 16 / 9";
+    element.setAttribute("watermark-size", "1000");
+  });
+  expect(await player.evaluate((element: ChunkifyPlayer) => element.watermarkSize)).toBe(300);
+  expect(await watermarkState(player)).toMatchObject({ height: 108 });
+  await player.evaluate((element: ChunkifyPlayer) => { element.setAttribute("watermark-size", "0"); });
+  expect(await player.evaluate((element: ChunkifyPlayer) => element.watermarkSize)).toBe(1);
+  await player.evaluate((element: ChunkifyPlayer) => { element.setAttribute("watermark-size", "large"); });
+  expect(await watermarkState(player)).toMatchObject({ height: 36 });
+  await player.evaluate((element: ChunkifyPlayer) => { element.watermarkSize = null; });
+  await expect(player).not.toHaveAttribute("watermark-size");
+  expect(await watermarkState(player)).toMatchObject({ height: 36 });
+});
+
 test("shows wide logos at the same height and caps their width", async ({ page }) => {
   const wordmark = (ratio: number) => "data:image/svg+xml," + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ratio * 10} 10"><rect width="100%" height="100%"/></svg>`);
