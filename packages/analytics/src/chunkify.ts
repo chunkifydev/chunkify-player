@@ -22,9 +22,15 @@ export interface BrowserContext {
   viewport_width_px: number | null;
   viewport_height_px: number | null;
   pixel_ratio: number | null;
-  /** Current document's HTTP(S) origin, without credentials. */
+  /**
+   * HTTP(S) origin of the page the viewer sees, without credentials. In an iframe, such as an embed, this is
+   * the top-level page's origin when the browser reveals it, not the frame's own document.
+   */
   page_origin: string | null;
-  /** Current document's pathname, without query parameters or fragment. */
+  /**
+   * Pathname of that page, without query parameters or fragment. Null in a cross-origin iframe, whose
+   * top-level path browsers do not reveal.
+   */
   page_path: string | null;
 }
 

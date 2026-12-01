@@ -218,6 +218,32 @@ test("disabled collection and generic destinations leave browser collection to t
   expect(JSON.stringify(requests[2]!.body)).not.toContain("browser_context");
 });
 
+test("in a cross-site iframe, page context reports the embedding site's origin without its path", async ({ page }) => {
+  // Both sites are public names served by routes: Chromium refuses to frame a loopback page from a public one.
+  await page.route("http://player.example.test/**", async route => route.fulfill({
+    response: await route.fetch({ url: route.request().url().replace("http://player.example.test", "http://127.0.0.1:4173") }),
+  }));
+  await page.route("http://blog.example.test/**", route => route.fulfill({ contentType: "text/html",
+    body: '<iframe src="http://player.example.test/tests/fixtures/analytics.html?token=secret"></iframe>' }));
+  // Registered last, so it takes precedence for the frame's events.
+  const contexts: BrowserContext[] = [];
+  await page.route("**/chunkify-events", async route => {
+    contexts.push(route.request().postDataJSON().browser_context);
+    await route.fulfill({ status: 201, body: "{}" });
+  });
+  await page.goto("http://blog.example.test/2026/my-post?ref=private");
+  // Navigation waits for the load event, which includes the iframe's.
+  const frame = page.frame({ url: /analytics\.html/ });
+  expect(frame).not.toBeNull();
+  await frame!.evaluate(async () => {
+    const path = "/packages/analytics/dist/chunkify.js";
+    const { createChunkifyAdapter } = await import(path);
+    await createChunkifyAdapter("/chunkify-events", { ingestKey: "public-key" }).send({ event_name: "chunkify.video.view_started" });
+  });
+  expect(contexts.map(context => [context.page_origin, context.page_path])).toEqual([["http://blog.example.test", null]]);
+  for (const value of ["secret", "private", "my-post"]) expect(JSON.stringify(contexts)).not.toContain(value);
+});
+
 test("page context follows SPA navigation without collecting query strings or fragments", async ({ page }) => {
   const requests: { context: BrowserContext; referrer: string | undefined }[] = [];
   await page.route("**/chunkify-events", async route => {
