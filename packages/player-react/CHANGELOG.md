@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.5.0...player-react-v1.6.0) (2026-12-01)
+
+
+### Features
+
+* **player:** add a watermark opacity setting ([#63](https://github.com/chunkifydev/chunkify-player/issues/63)) ([c723784](https://github.com/chunkifydev/chunkify-player/commit/c72378412cfced9b195dd24da56b91bb5b224a90))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chunkify/player bumped from 1.6.0 to 1.7.0
+
 ## [1.5.0](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.4.1...player-react-v1.5.0) (2026-11-30)
 
 
