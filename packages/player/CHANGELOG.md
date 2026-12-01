@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/chunkifydev/chunkify-player/compare/player-v1.7.1...player-v1.8.0) (2026-12-01)
+
+
+### Features
+
+* **player:** add a watermark size setting ([#66](https://github.com/chunkifydev/chunkify-player/issues/66)) ([1f36da2](https://github.com/chunkifydev/chunkify-player/commit/1f36da289ab30e63c2afc7ce0b83c8e005fe476f))
+
 ## [1.7.1](https://github.com/chunkifydev/chunkify-player/compare/player-v1.7.0...player-v1.7.1) (2026-12-01)
 
 

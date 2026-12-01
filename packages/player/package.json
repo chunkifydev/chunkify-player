@@ -1,6 +1,6 @@
 {
   "name": "@chunkify/player",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Chunkify's portable video player Web Component",
   "license": "MIT",
   "repository": {

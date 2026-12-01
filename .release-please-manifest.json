@@ -1,5 +1,5 @@
 {
-  "packages/player": "1.7.1",
-  "packages/player-react": "1.6.1",
+  "packages/player": "1.8.0",
+  "packages/player-react": "1.7.0",
   "packages/analytics": "0.14.0"
 }
