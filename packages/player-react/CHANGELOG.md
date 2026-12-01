@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.7.0](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.6.1...player-react-v1.7.0) (2026-12-01)
+
+
+### Features
+
+* **player:** add a watermark size setting ([#66](https://github.com/chunkifydev/chunkify-player/issues/66)) ([1f36da2](https://github.com/chunkifydev/chunkify-player/commit/1f36da289ab30e63c2afc7ce0b83c8e005fe476f))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chunkify/player bumped from 1.7.1 to 1.8.0
+
 ## [1.6.1](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.6.0...player-react-v1.6.1) (2026-12-01)
 
 
