@@ -117,6 +117,7 @@ export type ChunkifyPlayerProps = HostProps & MediaCallbacks & {
   watermarkSrc?: string | null | undefined;
   watermarkPosition?: WatermarkPosition | null | undefined;
   watermarkOffset?: number | null | undefined;
+  watermarkSize?: number | null | undefined;
   watermarkOpacity?: number | null | undefined;
   watermarkAutohide?: boolean | undefined;
   brandSrc?: string | null | undefined;

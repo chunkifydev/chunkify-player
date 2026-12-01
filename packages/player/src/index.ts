@@ -22,8 +22,11 @@ const defaultWatermarkPosition: WatermarkPosition = "top-right";
 const defaultWatermarkOffset = 3;
 const maxWatermarkOffset = 20;
 const defaultWatermarkOpacity = 1;
-const watermarkAttributes = ["watermark-src", "watermark-position", "watermark-offset", "watermark-opacity",
-  "watermark-autohide"] as const;
+const defaultWatermarkSize = 100;
+const minWatermarkSize = 1;
+const maxWatermarkSize = 300;
+const watermarkAttributes = ["watermark-src", "watermark-position", "watermark-offset", "watermark-size",
+  "watermark-opacity", "watermark-autohide"] as const;
 type WatermarkAttribute = typeof watermarkAttributes[number];
 const brandAttributes = ["brand-src", "brand-href", "brand-label"] as const;
 type BrandAttribute = typeof brandAttributes[number];
@@ -277,14 +280,19 @@ export class ChunkifyPlayer extends HTMLElement {
         }
         /*
          * Sized by height so square logos and wide wordmarks read at the same scale.
-         * Very wide logos are capped and fit inside that width.
+         * Very wide logos are capped and fit inside three times that height.
+         * At its default scale of 1 the logo is 10% of the player's smaller side,
+         * between 24px and 160px tall; the scale multiplies all three.
          */
         .watermark {
           --watermark-offset: var(--chunkify-watermark-offset, 3cqmin);
+          --watermark-scale: var(--chunkify-watermark-scale, 1);
           position: absolute;
           width: auto;
-          height: clamp(24px, 10cqmin, 160px);
-          max-width: clamp(48px, 30cqmin, 480px);
+          height: clamp(calc(var(--watermark-scale) * 24px), calc(var(--watermark-scale) * 10cqmin),
+            calc(var(--watermark-scale) * 160px));
+          max-width: clamp(calc(var(--watermark-scale) * 48px), calc(var(--watermark-scale) * 30cqmin),
+            calc(var(--watermark-scale) * 480px));
           object-fit: contain;
           pointer-events: none;
           user-select: none;
@@ -481,6 +489,16 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#setStringAttribute("watermark-offset", value == null ? value : String(value));
   }
 
+  /** The logo's size, as a percentage of its default size, from 1 to 300. Defaults to 100. */
+  get watermarkSize(): number {
+    const value = this.getAttribute("watermark-size")?.trim();
+    const size = value ? Number(value) : Number.NaN;
+    return Number.isFinite(size) ? Math.min(Math.max(size, minWatermarkSize), maxWatermarkSize) : defaultWatermarkSize;
+  }
+  set watermarkSize(value: number | null | undefined) {
+    this.#setStringAttribute("watermark-size", value == null ? value : String(value));
+  }
+
   /** The logo's opacity, from 0 to 1. Defaults to 1. */
   get watermarkOpacity(): number {
     const value = this.getAttribute("watermark-opacity")?.trim();
@@ -647,6 +665,7 @@ export class ChunkifyPlayer extends HTMLElement {
     // Media Chrome fades slotted chrome with the controls unless it is marked noautohide.
     this.#watermarkLayer.toggleAttribute("noautohide", !this.watermarkAutohide);
     this.#watermarkLayer.style.setProperty("--chunkify-watermark-offset", `${this.watermarkOffset}cqmin`);
+    this.#watermarkLayer.style.setProperty("--chunkify-watermark-scale", String(this.watermarkSize / 100));
     this.#watermarkLayer.style.setProperty("--chunkify-watermark-opacity", String(this.watermarkOpacity));
     if (!source) {
       this.#watermark.removeAttribute("src");
