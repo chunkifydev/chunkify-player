@@ -806,6 +806,49 @@ test("rendition playing time follows playback, switches and view boundaries", as
   expect(replay.rendition_playing_time).toEqual([{ ...low, playing_time_ms: 1000 }]);
 });
 
+test("preview playing time stays separate from the rendition it stood in for", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.evaluate(() => {
+    const f = window.analyticsFixture;
+    const state = window as typeof window & { changeRendition: (rendition: AnalyticsRendition | null) => void };
+    f.session = f.attachSummaryAnalytics(f.video, {
+      videoId: "asset-preview-time", destinations: [{ send: (event) => { f.events.push(event); } }],
+    });
+    f.session.setConnector({
+      name: "hls.js", version: "1", playerName: "hls.js", playerVersion: "1",
+      snapshot: () => ({
+        renditionWidth: null, renditionHeight: null, renditionCodec: null, renditionBitrate: null,
+        renditionSwitchCount: 0, deliveryRequestCount: 0, deliveryTransferredBytes: 0, deliveryDurationMs: 0,
+      }),
+      subscribeToErrors: () => () => {},
+      subscribeToRenditions(listener) {
+        state.changeRendition = listener;
+        listener(null);
+        return () => {};
+      },
+    });
+    f.session.startAttempt();
+    f.video.dispatchEvent(new Event("playing"));
+  });
+  const rendition = { width: 1280, height: 720, codec: "avc1.64001f", bitrate_bps: 1_500_000, frame_rate: 30 };
+  const select = (rendition: AnalyticsRendition) => page.evaluate((rendition) => (
+    window as typeof window & { changeRendition: (rendition: AnalyticsRendition | null) => void }
+  ).changeRendition(rendition), rendition);
+
+  await select({ ...rendition, preview: true });
+  await page.clock.runFor(3000);
+  await select(rendition);
+  await page.clock.runFor(2000);
+  await select({ ...rendition, preview: false }); // Same media as an unflagged rendition.
+  await page.clock.runFor(1000);
+  await page.evaluate(() => window.analyticsFixture.video.dispatchEvent(new Event("ended")));
+  const events = await page.evaluate(() => window.analyticsFixture.events);
+  expect(events.at(-1)!.rendition_playing_time).toEqual([
+    { ...rendition, preview: true, playing_time_ms: 3000 }, { ...rendition, playing_time_ms: 3000 },
+  ]);
+});
+
 test("browser text track and playback rate changes are reported", async ({ page }) => {
   await page.evaluate(() => {
     const f = window.analyticsFixture;

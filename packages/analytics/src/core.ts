@@ -22,6 +22,8 @@ export interface RenditionPlayingTime {
   codec: string | null;
   bitrate_bps: number | null;
   frame_rate: number | null;
+  /** True when Chunkify served its preview in place of a rendition that was still being encoded. */
+  preview?: boolean;
   playing_time_ms: number;
 }
 export type AnalyticsRendition = Omit<RenditionPlayingTime, "playing_time_ms">;
@@ -381,18 +383,20 @@ function playerSize(media: HTMLMediaElement): { width: number | null; height: nu
 
 function normalizedRendition(rendition: AnalyticsRendition | null): AnalyticsRendition | null {
   if (!rendition) return null;
-  const result = {
+  const result: AnalyticsRendition = {
     width: finiteNonNegative(rendition.width),
     height: finiteNonNegative(rendition.height),
     codec: typeof rendition.codec === "string" && rendition.codec ? rendition.codec : null,
     bitrate_bps: finiteNonNegative(rendition.bitrate_bps),
     frame_rate: finiteNonNegative(rendition.frame_rate),
   };
+  if (rendition.preview === true) result.preview = true;
   return Object.values(result).every((value) => value === null) ? null : result;
 }
 
 function renditionKey(rendition: AnalyticsRendition): string {
-  return JSON.stringify([rendition.width, rendition.height, rendition.codec, rendition.bitrate_bps, rendition.frame_rate]);
+  return JSON.stringify([rendition.width, rendition.height, rendition.codec, rendition.bitrate_bps, rendition.frame_rate,
+    rendition.preview === true]);
 }
 
 function renditionPlayingTime(current: View, now: number): RenditionPlayingTime[] | null {
