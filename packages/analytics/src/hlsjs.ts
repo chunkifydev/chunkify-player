@@ -68,24 +68,29 @@ export function createHlsJsConnector(hls: Hls): HlsJsAnalyticsConnector {
   const seenStats = new WeakSet<object>();
   const errorListeners = new Set<(error: AnalyticsConnectorError) => void>();
   const renditionListeners = new Set<(rendition: AnalyticsRendition | null) => void>();
-  // A level keeps the media its playlist chose, even after the master's rendition finishes encoding.
-  const servedRenditions = new Map<number, AnalyticsRendition>();
   let selectedLevel: number | null = null;
   let currentRendition: AnalyticsRendition | null = null;
   let destroyed = false;
 
-  const selectLevel = (level: number) => {
+  // hls.js keeps each level's loaded playlist on the level, which a new source replaces. Reading it
+  // there also describes playlists that loaded before this connector was created.
+  const describeLevel = (level: number, playlist?: string): AnalyticsRendition | null => {
     const rendition = hls.levels[level];
-    if (!rendition) return;
-    if (selectedLevel !== null && selectedLevel !== level) snapshot.renditionSwitchCount++;
-    selectedLevel = level;
-    currentRendition = servedRenditions.get(level) ?? {
+    if (!rendition) return null;
+    return servedRendition(playlist ?? rendition.details?.m3u8) ?? {
       width: rendition.width || null,
       height: rendition.height || null,
       codec: rendition.videoCodec || rendition.codecSet || null,
       bitrate_bps: rendition.bitrate || null,
       frame_rate: rendition.frameRate || null,
     };
+  };
+  const selectLevel = (level: number, playlist?: string) => {
+    const next = describeLevel(level, playlist);
+    if (!next) return;
+    if (selectedLevel !== null && selectedLevel !== level) snapshot.renditionSwitchCount++;
+    selectedLevel = level;
+    currentRendition = next;
     snapshot.renditionWidth = currentRendition.width;
     snapshot.renditionHeight = currentRendition.height;
     snapshot.renditionCodec = currentRendition.codec;
@@ -106,12 +111,12 @@ export function createHlsJsConnector(hls: Hls): HlsJsAnalyticsConnector {
   const onManifestLoaded = (_event: unknown, data: ManifestLoadedData) => recordStats(data.stats);
   const onLevelLoaded = (_event: unknown, data: LevelLoadedData) => {
     recordStats(data.stats);
-    const served = servedRendition(data.details?.m3u8);
-    if (!served) return;
-    const previous = servedRenditions.get(data.level);
-    servedRenditions.set(data.level, served);
+    if (data.level !== selectedLevel) return;
     // A growing preview reloads its playlist; report it again only when the description changes.
-    if (data.level === selectedLevel && JSON.stringify(previous) !== JSON.stringify(served)) selectLevel(data.level);
+    const playlist = data.details?.m3u8;
+    if (JSON.stringify(describeLevel(data.level, playlist)) !== JSON.stringify(currentRendition)) {
+      selectLevel(data.level, playlist);
+    }
   };
   const onAudioTrackLoaded = (_event: unknown, data: AudioTrackLoadedData) => recordStats(data.stats);
   const onSubtitleTrackLoaded = (_event: unknown, data: SubtitleTrackLoadedData) => recordStats(data.stats);
