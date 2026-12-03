@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/chunkifydev/chunkify-player/compare/analytics-v0.14.0...analytics-v0.15.0) (2026-12-03)
+
+
+### Features
+
+* **analytics:** report the media a Chunkify rendition playlist serves ([#68](https://github.com/chunkifydev/chunkify-player/issues/68)) ([804fdd0](https://github.com/chunkifydev/chunkify-player/commit/804fdd05cf7f4564b086720284395bbe096383dd))
+
 ## [0.14.0](https://github.com/chunkifydev/chunkify-player/compare/analytics-v0.13.0...analytics-v0.14.0) (2026-12-01)
 
 
