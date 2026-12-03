@@ -74,6 +74,48 @@ test("hls.js connector records selected renditions, delivery and fatal errors, t
   assert.equal([...hls.listeners.values()].every((listeners) => listeners.size === 0), true);
 });
 
+test("hls.js connector reports the media a Chunkify rendition playlist serves", () => {
+  const hls = new FakeHls();
+  const connector = createHlsJsConnector(hls);
+  const renditions = [];
+  connector.subscribeToRenditions((rendition) => renditions.push(rendition));
+  const playlist = (tag) => ({ m3u8: `#EXTM3U\n${tag}\n#EXT-X-VERSION:7\n#EXTINF:4,\n000001.m4s\n` });
+
+  // Level 1 is advertised at 640x360 but still encoding: its playlist serves the preview.
+  hls.emit(FakeHls.Events.LEVEL_LOADED, { level: 1, stats: null, details: playlist(
+    '#EXT-X-CHUNKIFY-RENDITION:TYPE=PREVIEW,BANDWIDTH=300000,AVERAGE-BANDWIDTH=200000,FRAME-RATE=29.970,RESOLUTION=320x180,CODECS="mp4a.40.2,avc1.64000d"') });
+  hls.emit(FakeHls.Events.LEVEL_SWITCHED, { level: 1 });
+  // Level 0 is served by its own finished rendition with measured values.
+  hls.emit(FakeHls.Events.LEVEL_LOADED, { level: 0, stats: null, details: playlist(
+    '#EXT-X-CHUNKIFY-RENDITION:TYPE=RENDITION,BANDWIDTH=180000,FRAME-RATE=24.000,RESOLUTION=256x144,CODECS="avc1.42c00c"') });
+  hls.emit(FakeHls.Events.LEVEL_SWITCHED, { level: 0 });
+  // An untagged reload does not discard the served description.
+  hls.emit(FakeHls.Events.LEVEL_LOADED, { level: 1, stats: null, details: playlist("#EXT-X-TARGETDURATION:4") });
+
+  const preview = { width: 320, height: 180, codec: "avc1.64000d", bitrate_bps: 300_000, frame_rate: 29.97, preview: true };
+  assert.deepEqual(renditions, [
+    null,
+    preview,
+    { width: 256, height: 144, codec: "avc1.42c00c", bitrate_bps: 180_000, frame_rate: 24 },
+  ]);
+  assert.deepEqual(connector.snapshot(), {
+    renditionWidth: 256, renditionHeight: 144, renditionCodec: "avc1.42c00c",
+    renditionBitrate: 180_000, renditionSwitchCount: 1,
+    deliveryRequestCount: 0, deliveryTransferredBytes: 0, deliveryDurationMs: 0,
+  });
+
+  // A growing preview reloads the same playlist; only a changed description is reported again.
+  hls.emit(FakeHls.Events.LEVEL_SWITCHED, { level: 1 });
+  hls.emit(FakeHls.Events.LEVEL_LOADED, { level: 1, stats: null, details: playlist(
+    '#EXT-X-CHUNKIFY-RENDITION:TYPE=PREVIEW,BANDWIDTH=300000,AVERAGE-BANDWIDTH=200000,FRAME-RATE=29.970,RESOLUTION=320x180,CODECS="mp4a.40.2,avc1.64000d"') });
+  hls.emit(FakeHls.Events.LEVEL_LOADED, { level: 1, stats: null, details: playlist("#EXT-X-CHUNKIFY-RENDITION:TYPE=PREVIEW") });
+  assert.deepEqual(renditions.slice(3), [
+    preview,
+    { width: null, height: null, codec: null, bitrate_bps: null, frame_rate: null, preview: true },
+  ]);
+  connector.destroy();
+});
+
 test("hls.js analytics validates options before an engine attaches media", () => {
   const hls = new FakeHls();
   assert.throws(() => monitorHlsJs(hls, {
