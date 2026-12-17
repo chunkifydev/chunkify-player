@@ -851,8 +851,10 @@ export class ChunkifyPlayer extends HTMLElement {
     else this.#applyEarlySeekRatio(media);
   };
 
-  #applyEarlySeekRatio(media: ChunkifyMediaElement, end = this.#timelineEnd(media)) {
-    if (this.#earlySeekRatio === null || !end) return;
+  #applyEarlySeekRatio(media: ChunkifyMediaElement, playlistEnd?: number) {
+    if (this.#earlySeekRatio === null) return;
+    const end = playlistEnd ?? this.#timelineEnd(media);
+    if (!end) return;
     const position = this.#earlySeekRatio * end;
     this.#earlySeekRatio = null;
     if (this.#engineFor(media) === "native" || media.readyState !== HTMLMediaElement.HAVE_NOTHING) {
@@ -985,9 +987,10 @@ export class ChunkifyPlayer extends HTMLElement {
       // before Play loads only its frame, with the limits hls-video-element uses
       // for preload="metadata", and Play then continues that load.
       const startLoad = hls.startLoad;
+      const loadsOnPlay = media.preload === "none";
       const { maxBufferLength, maxBufferSize } = hls.config;
       const startFirstLoad: typeof startLoad = (startPosition = -1, skipSeekToStartPosition) => {
-        if (media.paused && startPosition !== -1) {
+        if (loadsOnPlay && media.paused && startPosition !== -1) {
           Object.assign(hls.config, { maxBufferLength: 1, maxBufferSize: 1 });
           startLoad.call(hls, startPosition, skipSeekToStartPosition);
           return;
@@ -1000,7 +1003,8 @@ export class ChunkifyPlayer extends HTMLElement {
       const restoreStartLoad = () => {
         if (hls.startLoad !== startFirstLoad) return;
         hls.startLoad = startLoad;
-        Object.assign(hls.config, { maxBufferLength, maxBufferSize });
+        // hls-video-element manages these limits itself for the other preload values.
+        if (loadsOnPlay) Object.assign(hls.config, { maxBufferLength, maxBufferSize });
       };
       if (!hls.loadingEnabled) hls.startLoad = startFirstLoad;
       hls.on(Hls.Events.ERROR, onError);

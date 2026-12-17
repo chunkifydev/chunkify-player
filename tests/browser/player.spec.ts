@@ -1205,10 +1205,17 @@ test("native live HLS keeps a seek made before the first Play", async ({ page, b
     .toBeLessThan(5);
 });
 
+// Media Chrome reads seekable before an MP4 with preload="none" has loaded. WebKit on Linux, but not
+// Safari, then keeps reporting a duration of 0, so the timeline and playback do not work at all.
+const skipUnloadedMp4OnLinuxWebKit = (browserName: string) => {
+  test.skip(browserName === "webkit" && process.platform === "linux", "Linux WebKit loses the MP4 duration");
+};
+
 for (const [source, duration, autoSeekToLive, first] of [
   ["background/stream.m3u8", 30, false, 0.2], ["background/stream.m3u8", 30, false, 0.65],
   ["background/video.mp4", 30, false, 0.2], ["event.m3u8", null, false, 0.2], ["event.m3u8", null, true, 0.2],
-] as const) test(`shows and plays the frame chosen on the timeline before Play with preload=none: ${source} after ${first}${autoSeekToLive ? " with live opt-in" : ""}`, async ({ page }) => {
+] as const) test(`shows and plays the frame chosen on the timeline before Play with preload=none: ${source} after ${first}${autoSeekToLive ? " with live opt-in" : ""}`, async ({ page, browserName }) => {
+  if (source.endsWith(".mp4")) skipUnloadedMp4OnLinuxWebKit(browserName);
   const mediaRequests: string[] = [];
   page.on("request", (request) => {
     if (/\.(m4s|mp4)$/.test(new URL(request.url()).pathname)) mediaRequests.push(request.url());
@@ -1274,7 +1281,41 @@ for (const [playlist, preload, expected] of [
     element.media.readyState >= 2 && !element.media.seeking && element.media.currentTime)).toBeCloseTo(expected, 0);
 });
 
+for (const [preload, playFirst] of [
+  ["auto", false], ["metadata", false], ["metadata", true], ["none", false], ["none", true],
+] as const) test(`buffers normally once playing with preload=${preload}${playFirst ? " when Play comes before the playlist" : ""}`, async ({ page }) => {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/background/stream.m3u8", async (route) => { await released; await route.continue(); });
+  await page.evaluate((preload) => {
+    document.body.innerHTML = `<chunkify-player src="/tests/fixtures/media/background/stream.m3u8"
+      preload="${preload}" controls muted style="width: 640px; height: 360px"></chunkify-player>`;
+  }, preload);
+  const player = page.locator("chunkify-player");
+  const limit = () => player.evaluate((element: ChunkifyPlayer) =>
+    (element.media as ChunkifyPlayer["media"] & { api?: { config: { maxBufferLength: number } } }).api?.config.maxBufferLength);
+  await expect.poll(limit).toBeGreaterThan(0);
+  const play = () => player.evaluate((element: ChunkifyPlayer) => { void element.media.play().catch(() => {}); });
+  if (playFirst) await play();
+  release();
+  if (!playFirst) {
+    await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.seekable.length)).toBe(1);
+    if (preload === "none") {
+      const box = (await player.locator("media-time-range").boundingBox())!;
+      await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+      await expect.poll(limit).toBe(1);
+    }
+    await play();
+  }
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => {
+    const { buffered, currentTime } = element.media;
+    return currentTime > 0 && buffered.length ? buffered.end(buffered.length - 1) : 0;
+  })).toBeGreaterThan(29);
+  expect(await limit()).toBe(30);
+});
+
 test("a new source does not keep the loading or position of an early seek", async ({ page, browserName }) => {
+  skipUnloadedMp4OnLinuxWebKit(browserName);
   const requests: string[] = [];
   page.on("request", (request) => { requests.push(new URL(request.url()).pathname); });
   await page.evaluate(() => {
