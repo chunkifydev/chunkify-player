@@ -519,9 +519,65 @@ test("hides the progress bar and time for live streams", async ({ page }) => {
       style="width:800px;aspect-ratio:16/9" src="/tests/fixtures/media/live.m3u8"></chunkify-player>`;
   });
   const player = page.locator("chunkify-player");
+  await expect(player.locator("media-controller")).toHaveAttribute("mediastreamtype", "live");
   await expect(player.locator("media-time-range")).toBeHidden();
   await expect(player.locator("media-time-display")).toBeHidden();
   await expect(player.locator("media-control-bar media-play-button")).toBeVisible();
+});
+
+for (const theme of ["default", "classic"]) test(`keeps the ${theme} theme's timeline while a playlist is growing`, async ({ page }) => {
+  // Serve six more seconds once the player has read the first version of the playlist.
+  let complete = false;
+  await page.route("**/media/event.m3u8", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: complete ? `${body}#EXT-X-DISCONTINUITY\n${["00", "01", "02"]
+        .map((index) => `#EXTINF:2.000000,\nsegment${index}.m4s\n`).join("")}#EXT-X-ENDLIST\n` : body,
+    });
+  });
+  await page.evaluate((theme) => {
+    document.body.innerHTML = `<chunkify-player controls muted theme="${theme}"
+      style="display:block;width:800px;height:450px" src="/tests/fixtures/media/event.m3u8"></chunkify-player>`;
+  }, theme);
+  const player = page.locator("chunkify-player");
+  const controller = player.locator("media-controller");
+  const range = player.locator("media-time-range");
+  const time = player.locator("media-time-display");
+  await expect(controller).toHaveAttribute("mediastreamtype", "live");
+  await expect(range).toBeVisible();
+  await expect(time).toBeVisible();
+  await expect(time).toContainText(/0:3\d/);
+
+  // Seek through the timeline before the playlist ends.
+  const box = (await range.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.currentTime))
+    .toBeGreaterThan(10);
+
+  complete = true;
+  await expect(controller).toHaveAttribute("mediastreamtype", "on-demand", { timeout: 15_000 });
+  await expect(range).toBeVisible();
+  await expect(time).toBeVisible();
+  await expect(time).toContainText(/0:4\d/);
+});
+
+test("updates the timeline when the source changes between growing and live playlists", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player controls muted
+      style="width:800px;aspect-ratio:16/9" src="/tests/fixtures/media/event.m3u8"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  const range = player.locator("media-time-range");
+  const controller = player.locator("media-controller");
+  await expect(controller).toHaveAttribute("mediastreamtype", "live");
+  await expect(range).toBeVisible();
+  await player.evaluate((element: ChunkifyPlayer) => { element.src = "/tests/fixtures/media/live.m3u8"; });
+  await expect(range).toBeHidden();
+  await player.evaluate((element: ChunkifyPlayer) => { element.src = "/tests/fixtures/media/event.m3u8"; });
+  await expect(controller).toHaveAttribute("mediastreamtype", "live");
+  await expect(range).toBeVisible();
 });
 
 test("keeps the classic theme available by name", async ({ page }) => {
@@ -1028,6 +1084,7 @@ for (const [preload, autoSeekToLive, native] of [
   expect(position.seekableEnd - position.seekableStart).toBeGreaterThan(native ? 20 : 30);
   if (autoSeekToLive) expect(position.currentTime - position.seekableStart).toBeGreaterThan(10);
   else expect(position.currentTime - position.seekableStart).toBeLessThan(2);
+  await expect(player.locator("media-time-range")).toBeVisible();
 });
 
 test("restarts hls.js playback that stalls inside buffered media", async ({ page }) => {
