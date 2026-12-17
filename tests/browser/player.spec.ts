@@ -1205,6 +1205,94 @@ test("native live HLS keeps a seek made before the first Play", async ({ page, b
     .toBeLessThan(5);
 });
 
+for (const [source, duration, autoSeekToLive, first] of [
+  ["background/stream.m3u8", 30, false, 0.2], ["background/stream.m3u8", 30, false, 0.65],
+  ["background/video.mp4", 30, false, 0.2], ["event.m3u8", null, false, 0.2], ["event.m3u8", null, true, 0.2],
+] as const) test(`shows and plays the frame chosen on the timeline before Play with preload=none: ${source} after ${first}${autoSeekToLive ? " with live opt-in" : ""}`, async ({ page }) => {
+  const mediaRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\.(m4s|mp4)$/.test(new URL(request.url()).pathname)) mediaRequests.push(request.url());
+  });
+  await page.evaluate(([source, autoSeekToLive]) => {
+    document.body.innerHTML = `<chunkify-player src="/tests/fixtures/media/${source}" preload="none"
+      controls muted ${autoSeekToLive ? "autoseektolive" : ""} style="width: 640px; height: 360px"></chunkify-player>`;
+  }, [source, autoSeekToLive] as const);
+  const player = page.locator("chunkify-player");
+  const state = () => player.evaluate((element: ChunkifyPlayer) => ({
+    currentTime: element.media.currentTime, readyState: element.media.readyState,
+    paused: element.media.paused, seeking: element.media.seeking,
+  }));
+  if (source.endsWith(".m3u8")) {
+    await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.seekable.length
+      || Number(element.media.duration > 0))).toBeGreaterThan(0);
+  }
+  await page.waitForTimeout(500);
+  expect(mediaRequests).toEqual([]);
+  expect((await state()).readyState).toBe(0);
+
+  const timeline = player.locator("media-time-range");
+  const box = (await timeline.boundingBox())!;
+  const end = duration ?? await player.evaluate((element: ChunkifyPlayer) => {
+    const { seekable } = element.media;
+    return seekable.end(seekable.length - 1);
+  });
+  // A second choice made while the first one loads replaces it, also when it is earlier.
+  await page.mouse.click(box.x + box.width * first, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(async () => {
+    const { readyState, seeking, currentTime } = await state();
+    return readyState >= 2 && !seeking && Math.abs(currentTime - end * 0.6) < 1;
+  }).toBe(true);
+  // The position must hold once hls.js and the browser have finished their own start seeks.
+  await page.waitForTimeout(300);
+  const sought = await state();
+  expect(sought.paused).toBe(true);
+  expect(Math.abs(sought.currentTime - end * 0.6)).toBeLessThan(1);
+
+  await player.locator("media-control-bar media-play-button").first()
+    .evaluate((button: HTMLElement) => button.click());
+  await expect.poll(async () => (await state()).currentTime).toBeGreaterThan(sought.currentTime + 0.5);
+  const played = await player.evaluate((element: ChunkifyPlayer) => element.media.played.start(0));
+  expect(Math.abs(played - sought.currentTime)).toBeLessThan(0.5);
+});
+
+for (const [playlist, preload, expected] of [
+  ["background/stream.m3u8", "none", 18], ["background/stream.m3u8", "metadata", 18], ["event.m3u8", "none", 21.6],
+] as const) test(`keeps a timeline choice made before the HLS playlist has loaded: ${playlist} with preload=${preload}`, async ({ page }) => {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/${playlist}`, async (route) => { await released; await route.continue(); });
+  await page.evaluate(([playlist, preload]) => {
+    document.body.innerHTML = `<chunkify-player src="/tests/fixtures/media/${playlist}"
+      preload="${preload}" controls muted style="width: 640px; height: 360px"></chunkify-player>`;
+  }, [playlist, preload] as const);
+  const player = page.locator("chunkify-player");
+  const box = (await player.locator("media-time-range").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  release();
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) =>
+    element.media.readyState >= 2 && !element.media.seeking && element.media.currentTime)).toBeCloseTo(expected, 0);
+});
+
+test("a new source does not keep the loading or position of an early seek", async ({ page, browserName }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => { requests.push(new URL(request.url()).pathname); });
+  await page.evaluate(() => {
+    document.body.innerHTML = `<chunkify-player src="/tests/fixtures/media/background/video.mp4"
+      preload="none" controls muted style="width: 640px; height: 360px"></chunkify-player>`;
+  });
+  const player = page.locator("chunkify-player");
+  const box = (await player.locator("media-time-range").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(() => player.evaluate((element: ChunkifyPlayer) => element.media.currentTime)).toBeGreaterThan(17);
+  await player.evaluate((element: ChunkifyPlayer) => { element.src = "/tests/fixtures/media/video.mp4"; });
+  await page.waitForTimeout(500);
+  // WebKit loads a replacement source despite preload="none", also in a plain video element.
+  if (browserName !== "webkit") expect(requests).not.toContain("/tests/fixtures/media/video.mp4");
+  expect(await player.evaluate((element: ChunkifyPlayer) => [element.media.preload, element.media.currentTime]))
+    .toEqual(["none", 0]);
+});
+
 for (const autoSeekToLive of [false, true]) test(`custom themes ${autoSeekToLive ? "seek to live with opt-in" : "keep the default live start"} when Play is pressed`, async ({ page }) => {
   await page.evaluate(async (autoSeekToLive) => {
     const { registerPlayerTheme } = await import("@chunkify/player");

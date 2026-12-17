@@ -52,7 +52,7 @@ JavaScript properties are:
 | `type` | `type` | Optional source MIME type. Use `application/vnd.apple.mpegurl` for an HLS URL without `.m3u8`. |
 | `poster` | `poster` | Poster image URL. |
 | `thumbnails` | `thumbnails` | WebVTT thumbnail preview URL. |
-| `preload` | `preload` | Standard preload value. Defaults to `metadata`. |
+| `preload` | `preload` | Standard preload value. Defaults to `metadata`. With `none`, media loads on Play or when the viewer chooses a point on the timeline. |
 | `crossorigin` | `crossOrigin` | Standard media CORS setting. |
 | `credentials` | `credentials` | Use `include` for signed-cookie playback. |
 | `cap-rendition-to-player-size` | `capRenditionToPlayerSize` | Defaults to on for hls.js. Set to `"false"` to disable the size cap. |
