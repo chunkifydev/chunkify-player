@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.2](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.7.1...player-react-v1.7.2) (2026-12-17)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chunkify/player bumped from 1.8.1 to 1.8.2
+
 ## [1.7.1](https://github.com/chunkifydev/chunkify-player/compare/player-react-v1.7.0...player-react-v1.7.1) (2026-12-03)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/chunkifydev/chunkify-player/compare/player-v1.8.1...player-v1.8.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **player:** keep the timeline while a playlist is growing ([#70](https://github.com/chunkifydev/chunkify-player/issues/70)) ([498db71](https://github.com/chunkifydev/chunkify-player/commit/498db714d0fc0c5226d3f815ad8510ae5e5891ec))
+
 ## [1.8.1](https://github.com/chunkifydev/chunkify-player/compare/player-v1.8.0...player-v1.8.1) (2026-12-03)
 
 
