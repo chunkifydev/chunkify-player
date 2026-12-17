@@ -865,6 +865,15 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#seekRetries = 0;
   }
 
+  // Media Chrome reads an infinite live window as a stream that stays seekable from its start.
+  // Themes use it to keep the timeline while an on-demand video is still being prepared.
+  #setTargetLiveWindow(media: ChunkifyMediaElement, value: number) {
+    const liveMedia = media as ChunkifyMediaElement & { targetLiveWindow?: number };
+    if (liveMedia.targetLiveWindow === value) return;
+    liveMedia.targetLiveWindow = value;
+    media.dispatchEvent(new Event("targetlivewindowchange"));
+  }
+
   #attachHlsEvents(media: ChunkifyMediaElement) {
     const generation = this.#playbackGeneration;
     queueMicrotask(() => {
@@ -874,8 +883,17 @@ export class ChunkifyPlayer extends HTMLElement {
         videoRenditions?: EventTarget & { selectedIndex?: number };
       };
       const hls = hlsMedia.api;
-      if (!hls) return;
+      if (!hls) {
+        // Native HLS does not expose the playlist type, so keep the timeline available.
+        this.#setTargetLiveWindow(media, Infinity);
+        return;
+      }
       this.#detachHlsEvents();
+      const onLevelLoaded = (_event: string, data: { details: { type: string | null } }) => {
+        if (this.#playbackGeneration !== generation || this.#media !== media) return;
+        // EVENT playlists only grow. Other live playlists drop their oldest segments.
+        this.#setTargetLiveWindow(media, data.details.type === "EVENT" ? Infinity : 0);
+      };
       const onError = (_event: string, data: { fatal: boolean; type: string; details: string }) => {
         if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
           if (this.#playbackGeneration === generation && this.#media === media) this.#restartStalledPlayback(media);
@@ -914,10 +932,12 @@ export class ChunkifyPlayer extends HTMLElement {
       };
       if (!this.autoSeekToLive && !hls.loadingEnabled) hls.startLoad = startFirstLoad;
       hls.on(Hls.Events.ERROR, onError);
+      hls.on(Hls.Events.LEVEL_LOADED, onLevelLoaded);
       renditions?.addEventListener("change", onRenditionChange);
       this.#hlsCleanup = () => {
         if (hls.startLoad === startFirstLoad) hls.startLoad = startLoad;
         hls.off(Hls.Events.ERROR, onError);
+        hls.off(Hls.Events.LEVEL_LOADED, onLevelLoaded);
         renditions?.removeEventListener("change", onRenditionChange);
       };
     });

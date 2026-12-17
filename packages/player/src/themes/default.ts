@@ -237,12 +237,12 @@ export const defaultThemeMarkup = String.raw`
     }
   }
 
-  /* Live streams have no seekable timeline to show. */
-  media-controller[mediastreamtype="live"] media-time-range {
+  /* Live streams that drop old segments have no lasting timeline to show. Growing playlists do. */
+  media-controller[mediastreamtype="live"]:not([mediatargetlivewindow="Infinity"]) media-time-range {
     visibility: hidden;
   }
 
-  media-controller[mediastreamtype="live"] media-time-display {
+  media-controller[mediastreamtype="live"]:not([mediatargetlivewindow="Infinity"]) media-time-display {
     display: none;
   }
 
