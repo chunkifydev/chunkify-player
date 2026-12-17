@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.3](https://github.com/chunkifydev/chunkify-player/compare/player-v1.8.2...player-v1.8.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **player:** show and play the frame chosen before the first Play ([#72](https://github.com/chunkifydev/chunkify-player/issues/72)) ([f6d932f](https://github.com/chunkifydev/chunkify-player/commit/f6d932f128886a7c7a44fb98cffd8a0442b772ec))
+
 ## [1.8.2](https://github.com/chunkifydev/chunkify-player/compare/player-v1.8.1...player-v1.8.2) (2026-12-17)
 
 
