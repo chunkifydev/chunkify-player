@@ -218,11 +218,12 @@ for (const [format, from, to] of [
       window as typeof window & { analyticsEvents: ChunkifyPlayerAnalyticsEvent[] }
     ).analyticsEvents[0]!);
     expect(ended).toMatchObject({ event_name: "chunkify.video.view_ended", reason: "source_changed" });
-    // Without a timeupdate after the reset, the last recorded position trails by one timeupdate interval.
+    // Without a timeupdate after the reset, the last recorded position trails by one timeupdate interval,
+    // 250 ms in Firefox. A slow CI runner can skip one, which makes it slightly more than 500 ms.
     const playhead = ended.playhead_seconds!;
     expect(playhead).toBeGreaterThan(0.5);
     expect(playhead).toBeLessThanOrEqual(positionBeforeSwitch);
-    expect(positionBeforeSwitch - playhead).toBeLessThan(0.5);
+    expect(positionBeforeSwitch - playhead).toBeLessThan(0.75);
     expect(ended.maximum_playhead_seconds).toBeGreaterThanOrEqual(playhead);
     expect(ended.played_ranges!.at(-1)!.end_seconds).toBeCloseTo(playhead, 5);
   });

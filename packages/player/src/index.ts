@@ -154,6 +154,8 @@ export class ChunkifyPlayer extends HTMLElement {
   #playbackGeneration = 0;
   #firstHlsPlayPending = false;
   #soughtBeforeFirstHlsPlay = false;
+  #earlySeekRatio: number | null = null;
+  #earlySeekPosition: number | null = null;
   #backgroundPlayback = false;
   #backgroundResumePosition: number | null = null;
   #backgroundResumeAttempt = 0;
@@ -211,6 +213,7 @@ export class ChunkifyPlayer extends HTMLElement {
       || event.type === "ended" || event.type === "error") {
       this.#cancelBackgroundPlayback();
     }
+    if (event.type === "durationchange") this.#applyEarlySeekRatio(media);
     if (event.type === "seeking") this.#watchSeek(media);
     if (event.type === "seeked" || event.type === "emptied" || event.type === "loadstart") this.#cancelSeekWatchdog();
     if (event.type === "seeking" && this.#firstHlsPlayPending && media.paused) {
@@ -399,6 +402,8 @@ export class ChunkifyPlayer extends HTMLElement {
     this.#brand.append(this.#brandLogo);
     this.#theme.append(this.#media, this.#watermarkLayer, this.#brand);
     root.append(this.#theme);
+    // Media Chrome's controller handles the request first, then it reaches the player.
+    this.addEventListener("mediaseekrequest", this.#onSeekRequest);
   }
 
   get media(): ChunkifyMediaElement {
@@ -828,6 +833,52 @@ export class ChunkifyPlayer extends HTMLElement {
     if (hlsMedia.api) hlsMedia.api.capLevelToPlayerSize = this.capRenditionToPlayerSize;
   }
 
+  // Viewers can use the timeline before anything has loaded, for example with preload="none".
+  // Load enough to show the frame they chose, and let Play continue from it. Only the controls
+  // send this request, so a page that sets currentTime itself still loads nothing before Play.
+  #onSeekRequest = (event: Event) => {
+    const media = this.#media;
+    this.#earlySeekRatio = null;
+    this.#earlySeekPosition = null;
+    if (!this.src || this.#failedMedia === media) return;
+    const position = (event as CustomEvent<number>).detail;
+    const { range } = event.composedPath()[0] as EventTarget & { range?: HTMLInputElement };
+    // The timeline asks for 0 until a media event has told it the duration. Keep the chosen point instead.
+    if (position === 0 && range?.valueAsNumber) this.#earlySeekRatio = range.valueAsNumber;
+    else if (media.buffered.length) return;
+    if (this.#engineFor(media) === "native" && media.preload === "none") media.preload = "metadata";
+    if (this.#earlySeekRatio === null) this.#loadHlsFrom(media, position);
+    else this.#applyEarlySeekRatio(media);
+  };
+
+  #applyEarlySeekRatio(media: ChunkifyMediaElement, playlistEnd?: number) {
+    if (this.#earlySeekRatio === null) return;
+    const end = playlistEnd ?? this.#timelineEnd(media);
+    if (!end) return;
+    const position = this.#earlySeekRatio * end;
+    this.#earlySeekRatio = null;
+    if (this.#engineFor(media) === "native" || media.readyState !== HTMLMediaElement.HAVE_NOTHING) {
+      media.currentTime = position;
+    }
+    if (!media.buffered.length) this.#loadHlsFrom(media, position);
+  }
+
+  #timelineEnd({ duration, seekable }: ChunkifyMediaElement) {
+    // A growing playlist has an infinite duration, but its seekable range is known.
+    if (Number.isFinite(duration)) return duration;
+    return seekable.length ? seekable.end(seekable.length - 1) : 0;
+  }
+
+  // Before media has loaded, WebKit does not keep a currentTime set during hls.js playback, so
+  // hls.js starts at the position instead. Restarting a load that has no media yet stalls hls.js,
+  // so a later choice waits for the first one to load.
+  #loadHlsFrom(media: ChunkifyMediaElement, position: number) {
+    const hls = (media as ChunkifyMediaElement & Pick<HlsVideoElement, "api">).api;
+    if (!hls) return;
+    if (hls.loadingEnabled) this.#earlySeekPosition = position;
+    else hls.startLoad(position);
+  }
+
   #hasDataAhead(media: ChunkifyMediaElement) {
     if (media.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return false;
     const position = media.currentTime;
@@ -889,10 +940,19 @@ export class ChunkifyPlayer extends HTMLElement {
         return;
       }
       this.#detachHlsEvents();
-      const onLevelLoaded = (_event: string, data: { details: { type: string | null } }) => {
+      const onLevelLoaded = (_event: string, data: { details: { type: string | null; edge: number } }) => {
         if (this.#playbackGeneration !== generation || this.#media !== media) return;
         // EVENT playlists only grow. Other live playlists drop their oldest segments.
         this.#setTargetLiveWindow(media, data.details.type === "EVENT" ? Infinity : 0);
+        this.#applyEarlySeekRatio(media, data.details.edge);
+      };
+      // hls.js has made its own start seek by the time this runs.
+      const onFragmentBuffered = () => {
+        if (this.#playbackGeneration !== generation || this.#media !== media
+          || this.#earlySeekPosition === null || !media.buffered.length) return;
+        const position = this.#earlySeekPosition;
+        this.#earlySeekPosition = null;
+        if (media.currentTime !== position) media.currentTime = position;
       };
       const onError = (_event: string, data: { fatal: boolean; type: string; details: string }) => {
         if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
@@ -923,21 +983,39 @@ export class ChunkifyPlayer extends HTMLElement {
       // calling startLoad() without a position. hls.js then already knows the
       // playlist and starts a live or growing EVENT playlist at the live edge,
       // ignoring the configured startPosition. Start that first load where the
-      // viewer is instead: the beginning, unless they chose a time.
+      // viewer is instead: the beginning, unless they chose a time. A time chosen
+      // before Play loads only its frame, with the limits hls-video-element uses
+      // for preload="metadata", and Play then continues that load.
       const startLoad = hls.startLoad;
+      const loadsOnPlay = media.preload === "none";
+      const { maxBufferLength, maxBufferSize } = hls.config;
       const startFirstLoad: typeof startLoad = (startPosition = -1, skipSeekToStartPosition) => {
-        hls.startLoad = startLoad;
-        startLoad.call(hls, startPosition === -1 ? media.currentTime : startPosition,
+        if (loadsOnPlay && media.paused && startPosition !== -1) {
+          Object.assign(hls.config, { maxBufferLength: 1, maxBufferSize: 1 });
+          startLoad.call(hls, startPosition, skipSeekToStartPosition);
+          return;
+        }
+        restoreStartLoad();
+        if (hls.loadingEnabled) return;
+        startLoad.call(hls, startPosition === -1 && !this.autoSeekToLive ? media.currentTime : startPosition,
           skipSeekToStartPosition);
       };
-      if (!this.autoSeekToLive && !hls.loadingEnabled) hls.startLoad = startFirstLoad;
+      const restoreStartLoad = () => {
+        if (hls.startLoad !== startFirstLoad) return;
+        hls.startLoad = startLoad;
+        // hls-video-element manages these limits itself for the other preload values.
+        if (loadsOnPlay) Object.assign(hls.config, { maxBufferLength, maxBufferSize });
+      };
+      if (!hls.loadingEnabled) hls.startLoad = startFirstLoad;
       hls.on(Hls.Events.ERROR, onError);
       hls.on(Hls.Events.LEVEL_LOADED, onLevelLoaded);
+      hls.on(Hls.Events.FRAG_BUFFERED, onFragmentBuffered);
       renditions?.addEventListener("change", onRenditionChange);
       this.#hlsCleanup = () => {
-        if (hls.startLoad === startFirstLoad) hls.startLoad = startLoad;
+        restoreStartLoad();
         hls.off(Hls.Events.ERROR, onError);
         hls.off(Hls.Events.LEVEL_LOADED, onLevelLoaded);
+        hls.off(Hls.Events.FRAG_BUFFERED, onFragmentBuffered);
         renditions?.removeEventListener("change", onRenditionChange);
       };
     });
@@ -1104,6 +1182,10 @@ export class ChunkifyPlayer extends HTMLElement {
       || changedAttribute === "type" || changedAttribute === "credentials") {
       this.#firstHlsPlayPending = isHls;
       this.#soughtBeforeFirstHlsPlay = false;
+      this.#earlySeekRatio = null;
+      this.#earlySeekPosition = null;
+      // An early seek can have raised preload="none" for the previous source.
+      if (this.#media.preload !== this.preload) this.#media.preload = this.preload as ChunkifyMediaElement["preload"];
     }
     let previous: ChunkifyMediaElement | null = null;
     if (this.#media.localName !== tagName || changedAttribute === "credentials") {
